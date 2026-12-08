@@ -1,0 +1,123 @@
+/* Dryer Operator Page */
+
+.dr-wrapper {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  font-size: 13px;
+  color: #2d2d2d;
+}
+
+.dr-select-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  padding: 48px 20px;
+  width: 100%;
+}
+
+.dr-select-heading {
+  font-size: 16px;
+  font-weight: 700;
+  color: #2d2d2d;
+  margin-bottom: 6px;
+  letter-spacing: 0.3px;
+}
+
+.dr-select-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 88%;
+  max-width: 900px;
+  padding: 26px 28px;
+  background: #fff;
+  border: 1.5px solid #e0dbd4;
+  border-radius: 20px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.dr-select-block:hover {
+  border-color: #b85c2c;
+  box-shadow: 0 4px 16px rgba(184, 92, 44, 0.18);
+  transform: translateY(-2px);
+}
+
+.dr-select-block-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.35;
+}
+
+.dr-select-block-en {
+  font-size: 19px;
+  font-weight: 700;
+  color: #b85c2c;
+}
+
+.dr-select-block-hi {
+  font-size: 13px;
+  font-weight: 400;
+  color: #888;
+}
+
+.dr-back-btn {
+  flex-shrink: 0;
+  background: transparent;
+  border: 1px solid #555;
+  color: #f0c890;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 12px;
+  border-radius: 16px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.dr-back-btn:hover {
+  border-color: #b85c2c;
+  background: rgba(184, 92, 44, 0.15);
+}
+
+.dr-content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+}
+
+.dr-title-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid #e0dbd4;
+}
+
+.dr-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #2d2d2d;
+}
+
+@media (max-width: 640px) {
+  .dr-select-block {
+    width: 95%;
+    padding: 20px 16px;
+  }
+
+  .dr-select-block-en {
+    font-size: 16px;
+  }
+
+  .dr-select-block-hi {
+    font-size: 12px;
+  }
+}

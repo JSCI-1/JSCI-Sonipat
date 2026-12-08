@@ -1,46 +1,40 @@
 'use client'
 
-import Sidebar from '@/components/Sidebar'
-import '../page.css'
+import { useState } from 'react'
+import Header from '@/components/Header'
+import TopNav from '@/components/TopNav'
+import DryerRecords from '@/components/DryerRecords'
+import DryerForm from '@/components/DryerForm'
+import './dryer.css'
 
 export default function DryerOperator() {
+  const [mode, setMode] = useState('records') // 'records' or 'form'
+  const [selectedShift, setSelectedShift] = useState('Day')
+
   return (
-    <div className="app-container">
-      <Sidebar activePage="dryer-operator" />
+    <div className="app">
+      <Header />
+      <TopNav />
+
       <main className="main-content">
-        <div className="dashboard-header">
-          <h1>Dryer Operator</h1>
-          <p>Manage dryer operations, temperature monitoring, and batch status</p>
-        </div>
-
-        <div className="section-container">
-          <div className="card">
-            <h3>Dryer Status</h3>
-            <p>Dryer is currently: <strong>Idle</strong></p>
-          </div>
-
-          <div className="card">
-            <h3>Temperature Monitor</h3>
-            <p>Current Temperature: <strong>--°C</strong></p>
-          </div>
-
-          <div className="card">
-            <h3>Batch Selection</h3>
-            <p>No active batch selected</p>
-          </div>
-
-          <div className="card">
-            <h3>Operation Controls</h3>
-            <button className="btn btn-primary">Start Dryer</button>
-            <button className="btn btn-secondary">Stop Dryer</button>
-          </div>
-
-          <div className="card">
-            <h3>Operation Logs</h3>
-            <p>No logs available</p>
-          </div>
-        </div>
+        {mode === 'records' ? (
+          <DryerRecords 
+            onNewEntry={() => setMode('form')}
+            selectedShift={selectedShift}
+            setSelectedShift={setSelectedShift}
+          />
+        ) : (
+          <DryerForm 
+            onBack={() => setMode('records')}
+            shift={selectedShift}
+          />
+        )}
       </main>
+
+      <footer className="app-footer">
+        <span>Online</span>
+        <span>SONIPAT/PROD/01 · Rev 01</span>
+      </footer>
     </div>
   )
 }

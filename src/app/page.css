@@ -1,58 +1,14 @@
-.app-container {
-  display: flex;
-  min-height: 100vh;
-  background: #f5f5f5;
+.dashboard-section {
+  padding: 20px;
 }
 
-.main-content {
-  flex: 1;
-  padding: 2rem;
-  overflow-y: auto;
-}
-
-.dashboard-header {
-  margin-bottom: 2rem;
-}
-
-.dashboard-header h1 {
-  font-size: 2rem;
+.dashboard-section h1 {
+  font-size: 24px;
   color: #333;
-  margin: 0 0 0.5rem 0;
+  margin-bottom: 10px;
 }
 
-.dashboard-header p {
+.dashboard-section p {
   color: #666;
-  margin: 0;
-}
-
-.dashboard-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 1.5rem;
-}
-
-.card {
-  background: white;
-  padding: 1.5rem;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  transition: all 0.3s ease;
-  cursor: pointer;
-}
-
-.card:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  transform: translateY(-2px);
-}
-
-.card h2 {
-  font-size: 1.25rem;
-  color: #333;
-  margin: 0 0 0.5rem 0;
-}
-
-.card p {
-  color: #666;
-  margin: 0;
-  font-size: 0.95rem;
+  font-size: 14px;
 }
