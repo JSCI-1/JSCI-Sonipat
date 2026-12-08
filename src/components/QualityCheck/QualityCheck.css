@@ -1,0 +1,1392 @@
+/* ════════════════════════════════════
+   QUALITY CONTROL
+   ════════════════════════════════════ */
+
+.qc-wrapper {
+  background: #fff;
+  border: 1px solid #d8d0c8;
+  border-radius: 6px;
+  overflow: hidden;
+  font-size: 13px;
+  color: #2d2d2d;
+  width: 100%;
+}
+
+/* ── Header ── */
+.qc-header-bar {
+  background: #1a1a1a;
+  padding: 12px 20px 10px;
+  text-align: center;
+}
+.qc-company      { font-size: 11px; color: #aaa; margin-bottom: 2px; }
+.qc-company-addr { font-size: 10px; color: #888; margin-top: 2px; }
+.qc-title-main   { font-size: 17px; font-weight: 700; color: #f0c890; }
+.qc-title-hi     { font-size: 14px; font-weight: 400; color: #f0c890; }
+
+/* ── Tab bar ── */
+.qc-tab-bar {
+  display: flex;
+  background: #1a1a1a;
+  border-bottom: 2px solid #b85c2c;
+}
+.qc-tab-btn {
+  flex: 1;
+  background: transparent;
+  border: none;
+  color: #aaa;
+  padding: 11px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+  transition: color 0.15s, border-color 0.15s;
+  white-space: nowrap;
+}
+.qc-tab-btn:hover { color: #f0c890; }
+.qc-tab-active { color: #f0c890 !important; border-bottom-color: #b85c2c !important; }
+.qc-tab-hi { font-size: 10px; font-weight: 400; color: inherit; opacity: 0.7; }
+
+/* Mobile: scroll horizontally so all tabs are reachable */
+@media (max-width: 600px) {
+  .qc-tab-bar {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .qc-tab-bar::-webkit-scrollbar { display: none; }
+  .qc-tab-btn {
+    flex: 0 0 auto;
+    padding: 10px 14px;
+    font-size: 11px;
+  }
+  .qc-tab-hi { display: none; }
+}
+
+/* ── Batch header ── */
+.qc-batch-header-wrap { border-bottom: 1px solid #e0dbd4; }
+.qc-batch-bar {
+  display: flex;
+  gap: 0;
+  background: #fafaf8;
+  flex-wrap: wrap;
+}
+/* Time row sits below the main fields with a visible top border */
+.qc-batch-bar-time {
+  border-top: 1px solid #d8d0c8;
+}
+.qc-batch-bar-time .qc-batch-field {
+  max-width: 220px;
+}
+.qc-batch-field {
+  flex: 1;
+  min-width: 150px;
+  padding: 10px 14px;
+  border-right: 1px solid #d8d0c8;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.qc-batch-field:last-child { border-right: none; }
+.qc-batch-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #555;
+}
+.qc-batch-input {
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  padding: 6px 8px;
+  font-size: 12px;
+  color: #2d2d2d;
+  background: #fff;
+  width: 100%;
+  box-sizing: border-box;
+}
+.qc-batch-input:focus { outline: none; border-color: #b85c2c; }
+
+/* ── Dropdown bar ── */
+.qc-dropdown-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #e0dbd4;
+  background: #fafaf8;
+  flex-wrap: wrap;
+}
+.qc-dropdown-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #555;
+  white-space: nowrap;
+}
+.qc-dropdown {
+  flex: 1;
+  max-width: 420px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  padding: 7px 10px;
+  font-size: 13px;
+  color: #2d2d2d;
+  background: #fff;
+  cursor: pointer;
+}
+.qc-dropdown:focus { outline: none; border-color: #b85c2c; }
+
+/* ── Material / Test title ── */
+.qc-mat-title {
+  background: #f5f0ea;
+  border-bottom: 1px solid #d8d0c8;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #b85c2c;
+}
+
+/* ── Spec table ── */
+.qc-content { padding: 0; }
+
+.qc-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border-bottom: 1px solid #e0dbd4;
+}
+.qc-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12px;
+}
+.qc-table th,
+.qc-table td {
+  border: 1px solid #d8d0c8;
+  padding: 8px 10px;
+  vertical-align: middle;
+}
+.qc-table thead th {
+  background: #f5f0ea;
+  font-size: 11px;
+  font-weight: 700;
+  color: #444;
+  text-align: left;
+  white-space: nowrap;
+}
+.qc-table tbody tr:nth-child(even) { background: #fafaf8; }
+.qc-table tbody tr:hover { background: #fdf3ee; }
+.qc-row-fail { background: #fff5f5 !important; }
+
+.qc-param-name { font-weight: 600; min-width: 160px; }
+.qc-method     { font-size: 10px; color: #999; margin-top: 2px; font-style: italic; }
+.qc-spec       { color: #555; min-width: 120px; }
+.qc-obs        { min-width: 140px; }
+.qc-result     { text-align: center; min-width: 80px; }
+
+/* ── Inputs ── */
+.qc-input-unit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.qc-input {
+  width: 90px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  padding: 5px 7px;
+  font-size: 12px;
+  background: #fafaf8;
+  -moz-appearance: textfield;
+}
+.qc-input::-webkit-outer-spin-button,
+.qc-input::-webkit-inner-spin-button { -webkit-appearance: none; }
+.qc-input:focus { outline: none; border-color: #b85c2c; background: #fff; }
+
+.qc-select {
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  padding: 5px 8px;
+  font-size: 12px;
+  background: #fafaf8;
+  cursor: pointer;
+  min-width: 160px;
+}
+.qc-select:focus { outline: none; border-color: #b85c2c; }
+
+.qc-unit { font-size: 11px; color: #888; white-space: nowrap; }
+
+/* ── PASS / FAIL badges ── */
+.qc-badge-pass {
+  display: inline-block;
+  background: #e8f5e9;
+  color: #2e7d32;
+  border: 1px solid #a5d6a7;
+  border-radius: 4px;
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+.qc-badge-fail {
+  display: inline-block;
+  background: #ffebee;
+  color: #c62828;
+  border: 1px solid #ef9a9a;
+  border-radius: 4px;
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+.qc-badge-lg { font-size: 14px; padding: 5px 18px; }
+
+/* ── Overall result ── */
+.qc-overall {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  background: #fafaf8;
+  border-top: 2px solid #b85c2c;
+}
+.qc-overall-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #444;
+}
+
+/* ── Formula card ── */
+.qc-formula-card {
+  border: 1px solid #e0dbd4;
+  border-radius: 6px;
+  margin: 12px 16px;
+  padding: 14px 16px;
+  background: #fafaf8;
+}
+.qc-formula-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: #b85c2c;
+  margin-bottom: 10px;
+}
+.qc-formula-display {
+  font-size: 16px;
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  background: #fff;
+  border: 1px solid #e0dbd4;
+  border-radius: 4px;
+  display: inline-block;
+}
+.qc-formula-unit { font-size: 12px; color: #888; margin-left: 6px; }
+
+/* Fraction rendering */
+.qc-frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: middle;
+  font-size: 13px;
+  margin: 0 3px;
+}
+.qc-num {
+  border-bottom: 1.5px solid #333;
+  padding: 0 4px 1px;
+  text-align: center;
+}
+.qc-den { padding: 1px 4px 0; text-align: center; }
+
+/* Variables */
+.qc-vars { margin-bottom: 10px; }
+.qc-var-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+.qc-var-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 200px;
+}
+.qc-var-sym  { font-weight: 700; color: #b85c2c; min-width: 28px; font-size: 14px; }
+.qc-var-desc { font-size: 11px; color: #666; }
+
+/* Intermediates */
+.qc-intermediates {
+  background: #f5f0ea;
+  border-radius: 4px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  font-size: 12px;
+}
+.qc-inter-title { font-weight: 700; color: #555; margin-bottom: 4px; font-size: 11px; }
+.qc-inter-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 3px;
+  flex-wrap: wrap;
+}
+.qc-inter-key    { font-weight: 700; color: #b85c2c; min-width: 20px; }
+.qc-inter-eq     { color: #888; }
+.qc-inter-val    { font-weight: 600; color: #333; }
+.qc-inter-formula{ font-size: 10px; color: #999; }
+
+/* Calculated result */
+.qc-calc-result {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0 8px;
+  border-top: 1px solid #e0dbd4;
+  margin-top: 6px;
+}
+.qc-calc-label { font-size: 12px; font-weight: 600; color: #555; }
+.qc-calc-value { font-size: 16px; font-weight: 700; color: #b85c2c; }
+
+/* Where list */
+.qc-formula-where {
+  margin-top: 10px;
+  font-size: 11px;
+  color: #777;
+  border-top: 1px dashed #e0dbd4;
+  padding-top: 8px;
+}
+.qc-where-title { font-weight: 700; margin-bottom: 4px; color: #555; }
+.qc-where-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 2px;
+  flex-wrap: wrap;
+}
+.qc-where-key  { font-weight: 700; color: #b85c2c; min-width: 28px; }
+.qc-where-desc { color: #777; }
+.qc-constants  { border-top: none; padding-top: 0; margin-top: 0; margin-bottom: 10px; }
+
+/* Single spec (FG pH, Wettability) */
+.qc-single-spec {
+  margin: 12px 16px;
+  padding: 12px 14px;
+  border: 1px solid #e0dbd4;
+  border-radius: 6px;
+  background: #fafaf8;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.qc-single-name { font-weight: 700; font-size: 13px; color: #b85c2c; }
+
+/* Group spec */
+.qc-group-title {
+  padding: 8px 16px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #555;
+  background: #f5f0ea;
+  border-top: 1px solid #e0dbd4;
+  border-bottom: 1px solid #e0dbd4;
+}
+
+/* Reset button */
+.qc-reset-btn {
+  background: transparent;
+  border: 1px dashed #ccc;
+  color: #888;
+  border-radius: 4px;
+  padding: 5px 14px;
+  font-size: 11px;
+  cursor: pointer;
+  margin-top: 8px;
+  transition: border-color 0.15s, color 0.15s;
+}
+.qc-reset-btn:hover { border-color: #b85c2c; color: #b85c2c; }
+
+/* ── Bottom actions ── */
+.qc-actions {
+  display: flex;
+  gap: 10px;
+  padding: 14px 16px;
+  border-top: 1px solid #e0dbd4;
+  background: #fafaf8;
+  flex-wrap: wrap;
+}
+.qc-print-btn {
+  background: #b85c2c;
+  color: #fff;
+  border: none;
+  padding: 10px 22px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.qc-print-btn:hover:not(:disabled) { background: #9e4c22; }
+.qc-print-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+/* Inline save error (FG Print/Download) */
+.qc-error {
+  flex: 1 1 100%;
+  background: #ffebee;
+  color: #c62828;
+  border: 1px solid #ef9a9a;
+  border-radius: 4px;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.qc-clear-btn {
+  background: transparent;
+  color: #888;
+  border: 1px solid #ccc;
+  padding: 10px 18px;
+  border-radius: 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.qc-clear-btn:hover { border-color: #b85c2c; color: #b85c2c; }
+
+/* ── Print styles — #print-area approach ── */
+
+/* Hide on screen */
+#print-area { display: none; }
+
+@media print {
+  /* Hide everything except #print-area */
+  body > *:not(#print-area) { display: none !important; }
+
+  #print-area {
+    display: block !important;
+    width: 100%;
+    font-family: Arial, sans-serif;
+    font-size: 12px;
+    color: #000;
+  }
+
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  /* Tables */
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    table-layout: fixed !important;
+    word-break: break-word !important;
+  }
+  th, td { border: 1px solid #999 !important; }
+
+  /* Keep each test block on one page if possible */
+  div[style*="page-break-inside:avoid"] {
+    page-break-inside: avoid !important;
+  }
+
+  /* Print colours for PASS/FAIL and highlighted rows */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
+
+/* ── Mobile ── */
+@media (max-width: 640px) {
+  .qc-title-main  { font-size: 14px; }
+  .qc-tab-btn     { padding: 9px 4px; font-size: 11px; }
+  .qc-tab-hi      { display: none; }
+  .qc-batch-bar   { flex-direction: column; }
+  .qc-batch-field { border-right: none; border-bottom: 1px solid #d8d0c8; }
+  .qc-batch-field:last-child { border-bottom: none; }
+  .qc-batch-bar-time .qc-batch-field { max-width: 100%; }
+  .qc-formula-card { margin: 8px 10px; padding: 12px 10px; }
+  .qc-input { width: 80px; }
+  .qc-dropdown { max-width: 100%; }
+  .qc-actions { flex-direction: column; }
+  .qc-print-btn, .qc-clear-btn { width: 100%; text-align: center; }
+}
+
+/* ── Save message ── */
+.qc-save-msg {
+  flex: 1 1 100%;
+  font-size: 13px;
+  font-weight: 600;
+  color: #27ae60;
+  padding: 4px 0;
+}
+.qc-save-msg:not(:empty) { display: block; }
+
+/* ── Incomplete badge ── */
+.qc-badge-incomplete {
+  display: inline-block;
+  background: #fff8e1;
+  color: #f57f17;
+  border: 1px solid #ffe082;
+  border-radius: 4px;
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+/* ══ Brand / Type — popup panel + badge ══ */
+
+/* Wrapper that positions the popup */
+.qc-dropdown-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  max-width: 420px;
+}
+.qc-dropdown-wrap .qc-dropdown {
+  flex: 1;
+  max-width: 100%;
+}
+
+/* Edit icon next to the dropdown */
+.qc-brand-edit-icon {
+  background: transparent;
+  border: 1px solid #e0d0c0;
+  border-radius: 4px;
+  color: #b85c2c;
+  font-size: 14px;
+  cursor: pointer;
+  padding: 4px 7px;
+  line-height: 1;
+  flex-shrink: 0;
+  transition: background 0.15s;
+}
+.qc-brand-edit-icon:hover { background: #fdf3ee; }
+
+/* Brand badge shown inline in the dropdown bar */
+.qc-brand-badge {
+  font-size: 12px;
+  font-weight: 600;
+  color: #b85c2c;
+  background: #fdf3ee;
+  border: 1px solid #f0c5a0;
+  border-radius: 12px;
+  padding: 3px 10px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Popup panel */
+.qc-brand-popup {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 200;
+  background: #fff;
+  border: 1px solid #d0c5b8;
+  border-radius: 8px;
+  box-shadow: 0 6px 24px rgba(0,0,0,0.13), 0 2px 6px rgba(0,0,0,0.07);
+  padding: 14px 16px 12px;
+  min-width: 280px;
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: qc-popup-in 0.14s ease;
+}
+
+@keyframes qc-popup-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.qc-brand-popup-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #444;
+  line-height: 1.4;
+}
+.qc-brand-popup-opt {
+  font-weight: 400;
+  color: #aaa;
+  margin-left: 4px;
+}
+
+.qc-brand-popup-input {
+  width: 100%;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  padding: 8px 10px;
+  font-size: 13px;
+  color: #2d2d2d;
+  background: #fff;
+  box-sizing: border-box;
+  transition: border-color 0.15s;
+}
+.qc-brand-popup-input:focus {
+  outline: none;
+  border-color: #b85c2c;
+  background: #fffdf9;
+}
+
+.qc-brand-popup-actions {
+  display: flex;
+  gap: 8px;
+}
+.qc-brand-popup-confirm {
+  background: #b85c2c;
+  color: #fff;
+  border: none;
+  padding: 7px 18px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s;
+  flex: 1;
+}
+.qc-brand-popup-confirm:hover { background: #9e4c22; }
+.qc-brand-popup-skip {
+  background: transparent;
+  color: #888;
+  border: 1px solid #ccc;
+  padding: 7px 14px;
+  border-radius: 4px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.15s;
+  flex: 1;
+}
+.qc-brand-popup-skip:hover { border-color: #b85c2c; color: #b85c2c; }
+
+/* Pass column — free text input */
+.qc-ip-mill-pass {
+  text-align: left;
+  font-weight: 600;
+  -moz-appearance: auto;
+}
+.qc-ip-mill-pass::placeholder { font-weight: 400; color: #bbb; }
+
+
+/* ══ In-Process — Mill-wise Suspensibility table ══ */
+
+.qc-mill-table-title {
+  border-top: 2px solid #e0dbd4;
+  margin-top: 4px;
+}
+
+.qc-ip-mill-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 0 16px 16px;
+  background: #fff;
+  border-bottom: 1px solid #e0dbd4;
+}
+
+.qc-ip-mill-table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 480px;
+  font-size: 12px;
+}
+
+.qc-ip-mill-table th,
+.qc-ip-mill-table td {
+  border: 1px solid #ccc;
+  padding: 6px 8px;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.qc-ip-mill-table thead th {
+  background: #f5f0ea;
+  color: #333;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+}
+
+.qc-ip-mill-table tbody tr:hover { background: #fdf3ee; }
+
+.qc-ip-mill-name {
+  font-weight: 700;
+  font-size: 12px;
+  color: #b85c2c;
+  text-align: left;
+  padding-left: 14px !important;
+  white-space: nowrap;
+  background: #fdf8f4;
+  min-width: 48px;
+}
+
+.qc-ip-mill-susp {
+  font-weight: 700;
+  color: #2e7d32;
+  background: #f6fff6;
+  font-size: 12px;
+  min-width: 100px;
+}
+
+.qc-ip-mill-td {
+  padding: 4px 6px;
+}
+
+.qc-ip-mill-input {
+  width: 100%;
+  min-width: 60px;
+  border: 1px solid #ddd;
+  border-radius: 3px;
+  padding: 5px 6px;
+  font-size: 12px;
+  text-align: center;
+  background: transparent;
+  -moz-appearance: textfield;
+  box-sizing: border-box;
+}
+.qc-ip-mill-input::-webkit-outer-spin-button,
+.qc-ip-mill-input::-webkit-inner-spin-button { -webkit-appearance: none; }
+.qc-ip-mill-input:focus { outline: none; border-color: #b85c2c; background: #fff; }
+
+/* ── Copy-to-mill bar ── */
+.qc-susp-copy-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  background: #fffdf9;
+  border-bottom: 1px solid #e0dbd4;
+  flex-wrap: wrap;
+}
+.qc-susp-copy-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #555;
+  white-space: nowrap;
+}
+.qc-susp-copy-select {
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  padding: 5px 8px;
+  font-size: 12px;
+  background: #fff;
+  cursor: pointer;
+  min-width: 70px;
+}
+.qc-susp-copy-select:focus { outline: none; border-color: #b85c2c; }
+.qc-susp-copy-btn {
+  background: #b85c2c;
+  color: #fff;
+  border: none;
+  padding: 6px 14px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+.qc-susp-copy-btn:hover:not(:disabled) { background: #9e4c22; }
+.qc-susp-copy-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+@media (max-width: 640px) {
+  .qc-susp-copy-bar { flex-direction: column; align-items: stretch; }
+  .qc-susp-copy-btn { text-align: center; }
+  .qc-brand-popup { min-width: 240px; max-width: calc(100vw - 32px); }
+}
+
+
+
+/* ══ UPL Grade button & menu ══ */
+.qc-upl-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  border-bottom: 1px solid #e0dbd4;
+  background: #fafaf8;
+}
+.qc-upl-btn {
+  background: #fff;
+  border: 2px solid #b85c2c;
+  color: #b85c2c;
+  border-radius: 5px;
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  min-height: 36px;
+  letter-spacing: 0.3px;
+  transition: background 0.15s, color 0.15s;
+}
+.qc-upl-btn:hover { background: #fdf3ee; }
+.qc-upl-btn-active {
+  background: #b85c2c;
+  color: #fff;
+}
+.qc-upl-btn-active:hover { background: #9e4c22; }
+
+/* Split button when grade is active: [UPL · Label] [✕] side by side, no gap between */
+.qc-upl-btn-active-wrap {
+  display: inline-flex;
+  align-items: stretch;
+}
+.qc-upl-btn-active-wrap .qc-upl-btn-label {
+  border-radius: 5px 0 0 5px;
+  border-right: none;
+  padding-right: 10px;
+}
+.qc-upl-btn-active-wrap .qc-upl-btn-close {
+  border-radius: 0 5px 5px 0;
+  border-left: 1px solid rgba(255,255,255,0.4);
+  padding: 6px 10px;
+  font-size: 13px;
+  min-height: 36px;
+}
+
+.qc-upl-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 16px;
+  background: #fff;
+  border: 1px solid #d8d0c8;
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.13);
+  z-index: 200;
+  min-width: 150px;
+  overflow: hidden;
+}
+.qc-upl-menu-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  padding: 10px 16px;
+  font-size: 13px;
+  cursor: pointer;
+  color: #2d2d2d;
+  border-bottom: 1px solid #f0ebe3;
+}
+.qc-upl-menu-item:last-child { border-bottom: none; }
+.qc-upl-menu-item:hover { background: #fdf3ee; }
+.qc-upl-menu-item-active {
+  font-weight: 700;
+  color: #b85c2c;
+}
+
+/* ══ UPL Parameters table ══ */
+.qc-upl-table-wrap {
+  margin: 12px 16px;
+}
+.qc-upl-table-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #b85c2c;
+  padding: 0 0 8px 0;
+  border-bottom: 1px solid #e0dbd4;
+  margin-bottom: 8px;
+}
+.qc-upl-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.qc-upl-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  min-width: 400px;
+}
+.qc-upl-table th,
+.qc-upl-table td {
+  border: 1px solid #d8d0c8;
+  padding: 7px 10px;
+  vertical-align: middle;
+}
+.qc-upl-table th {
+  background: #f0ebe3;
+  font-weight: 700;
+  color: #5a3010;
+  font-size: 11px;
+}
+.qc-upl-group-row td {
+  background: #fdf3ee;
+  font-weight: 700;
+  color: #b85c2c;
+  font-size: 12px;
+  padding: 6px 10px;
+}
+.qc-upl-input {
+  width: 90px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  padding: 5px 6px;
+  font-size: 12px;
+  -moz-appearance: textfield;
+}
+.qc-upl-input::-webkit-outer-spin-button,
+.qc-upl-input::-webkit-inner-spin-button { -webkit-appearance: none; }
+.qc-upl-input:focus { outline: none; border-color: #b85c2c; }
+.qc-upl-select {
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  padding: 5px 6px;
+  font-size: 12px;
+  background: #fff;
+  cursor: pointer;
+  min-width: 130px;
+}
+.qc-upl-select:focus { outline: none; border-color: #b85c2c; }
+.qc-upl-status-cell { text-align: center; }
+.qc-upl-pass {
+  display: inline-block;
+  background: #e8f5e9;
+  color: #2e7d32;
+  border: 1px solid #a5d6a7;
+  border-radius: 3px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.qc-upl-fail {
+  display: inline-block;
+  background: #ffebee;
+  color: #c62828;
+  border: 1px solid #ef9a9a;
+  border-radius: 3px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.qc-upl-na { color: #bbb; font-size: 12px; }
+
+/* Mobile */
+@media (max-width: 640px) {
+  .qc-upl-bar { flex-direction: column; align-items: stretch; }
+  .qc-upl-btn { width: 100%; min-height: 44px; font-size: 13px; }
+  .qc-upl-btn-active-wrap { width: 100%; }
+  .qc-upl-btn-active-wrap .qc-upl-btn-label { flex: 1; min-height: 44px; }
+  .qc-upl-btn-active-wrap .qc-upl-btn-close { min-height: 44px; }
+  .qc-upl-menu { left: 0; right: 0; min-width: unset; }
+  .qc-upl-table-wrap { margin: 8px 8px; }
+}
+
+/* ══ Finished Goods — Product + Grade + Dryer bar ══ */
+.qc-fg-bar {
+  display: flex;
+  gap: 12px 16px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  background: #fafaf8;
+  border-bottom: 1px solid #e0dbd4;
+}
+
+/* The product dropdown re-uses .qc-dropdown-bar, which normally carries its
+   own padding/background/border. Inside the FG bar we neutralise those so it
+   lines up as a plain flex column alongside the Grade/Dryer fields. */
+.qc-fg-bar .qc-dropdown-bar {
+  padding: 0;
+  background: transparent;
+  border-bottom: none;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.qc-grade-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+/* Shared field label spacing so all three columns align along the top */
+.qc-fg-bar .qc-dropdown-label {
+  font-weight: 600;
+}
+
+/* Keep every select in the FG bar the same height/border/radius */
+.qc-fg-bar .qc-dropdown {
+  padding: 7px 10px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+
+.qc-grade-select {
+  min-width: 140px;
+  font-weight: 600;
+  color: #b85c2c;
+  border-color: #b85c2c;
+}
+.qc-grade-select:focus { border-color: #9e4c22; }
+
+.qc-dryer-select {
+  min-width: 140px;
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .qc-fg-bar { flex-direction: column; align-items: stretch; }
+  .qc-fg-bar .qc-dropdown-bar { width: 100%; }
+  .qc-grade-field { width: 100%; }
+  .qc-grade-select,
+  .qc-dryer-select { min-width: 100%; }
+}
+
+/* ── Sieve → UPL "Record result" controls + log (OMRI Wet/Dry Sieve) ── */
+/* The whole block lines up with the other FG cards (same side margin as
+   .qc-formula-card: 12px 16px). Two columns on wide screens: formula+bar
+   on the left as one attached unit, recorded-entries log on the right. */
+.qc-sieve-apply-wrap {
+  margin: 12px 16px;
+}
+.qc-sieve-apply-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 380px);
+  gap: 16px;
+  align-items: start;
+}
+.qc-sieve-apply-formula {
+  min-width: 0;
+}
+/* Neutralize the inner FormulaCalculator's own margin so it fills the
+   grid column flush, and square off its bottom so the bar attaches. */
+.qc-sieve-apply-formula .qc-formula-card {
+  margin: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+/* Moisture Content card — matches .qc-formula-card exactly so the Record bar
+   (.qc-sieve-apply-bar, border-top:none) attaches flush below it, giving the
+   same bordered look as the Wet/Dry Sieve blocks. Squared bottom corners. */
+.qc-moisture-card {
+  border: 1px solid #e0dbd4;
+  border-radius: 6px 6px 0 0;
+  padding: 14px 16px;
+  background: #fafaf8;
+}
+.qc-moisture-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: #b85c2c;
+  margin-bottom: 10px;
+}
+.qc-moisture-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.qc-moisture-input { width: 120px; }
+
+.qc-sieve-apply-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  background: #fffdf9;
+  border: 1px solid #e0dbd4;
+  border-top: none;
+  border-radius: 0 0 6px 6px;
+  flex-wrap: wrap;
+}
+.qc-sieve-apply-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #555;
+  white-space: nowrap;
+}
+.qc-sieve-apply-select {
+  flex: 1 1 150px;
+  min-width: 0;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  padding: 5px 8px;
+  font-size: 12px;
+  background: #fff;
+  cursor: pointer;
+}
+.qc-sieve-apply-select:focus { outline: none; border-color: #b85c2c; }
+.qc-sieve-apply-btn {
+  background: #b85c2c;
+  color: #fff;
+  border: none;
+  padding: 6px 14px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+.qc-sieve-apply-btn:hover:not(:disabled) { background: #9e4c22; }
+.qc-sieve-apply-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* Recorded-entries log — contained, scrolls internally so the ×
+   column never clips. */
+.qc-sieve-log {
+  min-width: 0;
+  border: 1px solid #e0dbd4;
+  border-radius: 6px;
+  background: #fffdf9;
+  padding: 10px 12px;
+}
+.qc-sieve-log-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #b85c2c;
+  margin-bottom: 8px;
+}
+.qc-sieve-log-empty {
+  font-size: 12px;
+  color: #999;
+  padding: 4px 0;
+}
+.qc-sieve-log-scroll {
+  overflow-x: auto;
+}
+.qc-sieve-log-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+}
+.qc-sieve-log-table th,
+.qc-sieve-log-table td {
+  border: 1px solid #ece6dd;
+  padding: 5px 7px;
+  text-align: center;
+  white-space: nowrap;
+}
+.qc-sieve-log-table thead th {
+  background: #f7f1ea;
+  color: #6b4a2b;
+  font-weight: 700;
+}
+.qc-sieve-log-del {
+  border: none;
+  background: transparent;
+  color: #c0392b;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 4px;
+}
+.qc-sieve-log-del:hover { color: #922b21; }
+
+@media (max-width: 760px) {
+  .qc-sieve-apply-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .qc-sieve-apply-bar { flex-direction: column; align-items: stretch; }
+  .qc-sieve-apply-select { flex: 1 1 auto; }
+  .qc-sieve-apply-btn { text-align: center; }
+}
+
+/* ── "Data saved successfully" toast ── */
+/* Desktop (laptop): bottom-right corner */
+.qc-saved-toast {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 9999;
+  background: #27ae60;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 12px 20px;
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+  animation: qc-toast-in 0.25s ease-out;
+}
+
+@keyframes qc-toast-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Mobile: centered along the bottom of the screen */
+@media (max-width: 640px) {
+  .qc-saved-toast {
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 20px;
+    white-space: nowrap;
+    animation: qc-toast-in-mobile 0.25s ease-out;
+  }
+
+  @keyframes qc-toast-in-mobile {
+    from { opacity: 0; transform: translate(-50%, 12px); }
+    to   { opacity: 1; transform: translate(-50%, 0); }
+  }
+}
+
+/* ── FG shared-draft: cross-chemist sync status + conflict banner ───────────── */
+.qc-shared-status {
+  font-size: 13px;
+  font-weight: 600;
+  margin-right: 10px;
+  align-self: center;
+}
+.qc-shared-status-saving { color: #8a6d00; }
+.qc-shared-status-saved  { color: #1b7a34; }
+.qc-shared-status-error  { color: #b3261e; }
+
+.qc-conflict-banner {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid #e0a800;
+  background: #fff8e1;
+  border-radius: 8px;
+}
+.qc-conflict-title {
+  font-weight: 700;
+  color: #8a6d00;
+  margin-bottom: 8px;
+}
+.qc-conflict-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px dashed #e0cfa0;
+}
+.qc-conflict-field {
+  font-family: monospace;
+  font-size: 12px;
+  color: #555;
+  min-width: 140px;
+}
+.qc-conflict-choice {
+  padding: 6px 10px;
+  border: 1px solid #c9a227;
+  background: #fff;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.qc-conflict-choice:hover { background: #fdf3d0; }
+
+/* F-2 finalized-by-other banner (red) + F-1 finalization-pending banner (amber). */
+.qc-finalized-banner {
+  border-color: #d08b8b;
+  background: #fdecec;
+}
+.qc-finalized-banner .qc-conflict-title { color: #a52222; }
+.qc-pending-banner {
+  border-color: #e0a800;
+  background: #fff8e1;
+}
+.qc-finalized-note {
+  font-size: 13px;
+  color: #555;
+  margin-top: 6px;
+  line-height: 1.4;
+}
+
+/* ── Value colour: green when PASS, red when FAIL ── */
+/* Applied to the input/select/span that holds the result value.
+   Use high-specificity selectors + !important to beat :focus overrides. */
+input.qc-upl-input-pass,
+select.qc-upl-input-pass,
+input.qc-upl-input-pass:focus,
+select.qc-upl-input-pass:focus {
+  border-color: #66bb6a !important;
+  background: #f1fdf2 !important;
+  color: #2e7d32 !important;
+  font-weight: 700 !important;
+  outline: none !important;
+}
+input.qc-upl-input-fail,
+select.qc-upl-input-fail,
+input.qc-upl-input-fail:focus,
+select.qc-upl-input-fail:focus {
+  border-color: #ef5350 !important;
+  background: #fff5f5 !important;
+  color: #c62828 !important;
+  font-weight: 700 !important;
+  outline: none !important;
+}
+
+/* For read-only spans (MyRecords UPL / TableGrade tables + moisture log) */
+.qc-val-pass {
+  color: #2e7d32 !important;
+  font-weight: 700;
+}
+.qc-val-fail {
+  color: #c62828 !important;
+  font-weight: 700;
+}
+
+/* ── qc-input value colour (spec-single, SpecTable, moisture input) ── */
+input.qc-input-pass,
+select.qc-input-pass,
+input.qc-input-pass:focus,
+select.qc-input-pass:focus {
+  border-color: #66bb6a !important;
+  background: #f1fdf2 !important;
+  color: #2e7d32 !important;
+  font-weight: 700 !important;
+  outline: none !important;
+}
+input.qc-input-fail,
+select.qc-input-fail,
+input.qc-input-fail:focus,
+select.qc-input-fail:focus {
+  border-color: #ef5350 !important;
+  background: #fff5f5 !important;
+  color: #c62828 !important;
+  font-weight: 700 !important;
+  outline: none !important;
+}
+
+/* ── Sample Time + Bag No. input row (Suspensibility / Moisture / Sieve) ──
+   Sits flush below the formula card, same bordered look as .qc-sieve-apply-bar.
+   Used for the per-reading sample time + bag no. captured on Record. */
+.qc-record-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  background: #fffdf9;
+  border: 1px solid #e0dbd4;
+  border-top: none;
+  flex-wrap: wrap;
+}
+/* When a meta-row is the last bar under a card, round its bottom corners. */
+.qc-record-meta-row:last-child {
+  border-radius: 0 0 6px 6px;
+}
+/* Extra variable rows injected into a formula card (Suspensibility Sample Time
+   + Bag No. under the BR row). Separated from the formula variables with a
+   subtle divider so it's clear they are sample-identity fields, not formula
+   inputs. */
+.qc-var-row-extra:first-of-type {
+  border-top: 1px dashed #e0dbd4;
+  margin-top: 6px;
+  padding-top: 10px;
+}
+.qc-record-meta-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #555;
+  white-space: nowrap;
+}
+.qc-record-meta-input {
+  flex: 1 1 110px;
+  min-width: 0;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  padding: 5px 8px;
+  font-size: 12px;
+  background: #fff;
+}
+.qc-record-meta-input:focus { outline: none; border-color: #b85c2c; }
+@media (max-width: 640px) {
+  .qc-record-meta-row { flex-direction: column; align-items: stretch; }
+  .qc-record-meta-input { flex: 1 1 auto; }
+}

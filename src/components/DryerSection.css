@@ -1,0 +1,2719 @@
+/* ════════════════════════════════════
+   DRYER SECTION
+   ════════════════════════════════════ */
+
+.dr-wrapper {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  font-size: 13px;
+  color: #2d2d2d;
+}
+
+
+/* ════════════════════════════════════
+   DRYER SELECTION SCREEN — two large blocks
+   ════════════════════════════════════ */
+
+.dr-select-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  padding: 48px 20px;
+  width: 100%;
+}
+
+.dr-select-heading {
+  font-size: 16px;
+  font-weight: 700;
+  color: #2d2d2d;
+  margin-bottom: 6px;
+  letter-spacing: 0.3px;
+}
+.dr-select-heading-hi {
+  font-weight: 400;
+  color: #888;
+}
+
+.dr-select-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 88%;
+  max-width: 900px;
+  padding: 26px 28px;
+  background: #fff;
+  border: 1.5px solid #e0dbd4;
+  border-radius: 20px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.dr-select-block:hover {
+  border-color: #b85c2c;
+  box-shadow: 0 4px 16px rgba(184, 92, 44, 0.18);
+  transform: translateY(-2px);
+}
+
+.dr-select-block-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.35;
+}
+
+.dr-select-block-en {
+  font-size: 19px;
+  font-weight: 700;
+  color: #b85c2c;
+}
+
+.dr-select-block-hi {
+  font-size: 13px;
+  font-weight: 400;
+  color: #888;
+}
+
+/* Back button in the form title bar */
+.dr-back-btn {
+  flex-shrink: 0;
+  background: transparent;
+  border: 1px solid #555;
+  color: #f0c890;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 12px;
+  border-radius: 16px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s, background 0.15s;
+}
+.dr-back-btn:hover {
+  border-color: #b85c2c;
+  background: rgba(184, 92, 44, 0.15);
+}
+
+.dr-content {
+  width: 100%;
+}
+
+
+/* ════════════════════════════════════
+   FORM WRAPPER
+   ════════════════════════════════════ */
+
+.dr-form-wrapper {
+  background: #fff;
+  border: 1px solid #d8d0c8;
+  border-radius: 16px;
+  overflow: hidden;
+  width: calc(100% - 24px);
+  max-width: 1400px;
+  margin: 12px auto;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.07);
+}
+
+
+/* ════════════════════════════════════
+   TITLE BAR
+   ════════════════════════════════════ */
+
+.dr-title-bar {
+  background: #1a1a1a;
+  padding: 12px 20px 10px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  position: relative;
+}
+
+/* Title fills remaining space and stays centered */
+.dr-title-bar .dr-title-main {
+  flex: 1;
+  text-align: center;
+}
+
+.dr-title-company {
+  font-size: 16px;
+  font-weight: 700;
+  color: #f0c890;
+}
+
+.dr-title-address {
+  font-size: 11px;
+  color: #aaa;
+  margin-top: 2px;
+}
+
+.dr-title-main {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f0c890;
+  margin-top: 5px;
+  letter-spacing: 0.5px;
+}
+
+
+/* ════════════════════════════════════
+   LABELS & INPUTS
+   ════════════════════════════════════ */
+
+.dr-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #555;
+  display: block;
+  margin-bottom: 4px;
+}
+
+.dr-input {
+  width: 100%;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  padding: 6px 8px;
+  font-size: 12px;
+  color: #2d2d2d;
+  background: #fafaf8;
+  box-sizing: border-box;
+  transition: border-color 0.15s;
+}
+
+.dr-input:focus {
+  outline: none;
+  border-color: #b85c2c;
+  background: #fff;
+}
+
+/* Read-only auto Shift box — looks like an input but is not editable; it just
+   displays the shift derived from the hour the operator is currently filling. */
+.dr-shift-auto {
+  display: flex;
+  align-items: center;
+  background: #f0ede8;
+  color: #4a4a4a;
+  font-weight: 600;
+  cursor: default;
+  user-select: none;
+}
+
+.dr-input-sm {
+  width: 70px;
+}
+
+
+/* ════════════════════════════════════
+   META BAR
+   ════════════════════════════════════ */
+
+.dr-meta-bar {
+  display: flex;
+  gap: 16px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #e0dbd4;
+  background: #fafaf8;
+  flex-wrap: wrap;
+}
+
+.dr-meta-field {
+  flex: 1;
+  min-width: 140px;
+  display: flex;
+  flex-direction: column;
+}
+
+
+/* ════════════════════════════════════
+   BLOWER CARDS
+   ════════════════════════════════════ */
+
+.dr-blower-bar {
+  display: flex;
+  gap: 0;
+  border-bottom: 1px solid #e0dbd4;
+  background: #fafaf8;
+  flex-wrap: wrap;
+}
+
+.dr-blower-card {
+  flex: 1;
+  min-width: 120px;
+  padding: 10px 14px;
+  border-right: 1px solid #d8d0c8;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dr-blower-card:last-child {
+  border-right: none;
+}
+
+.dr-blower-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #b85c2c;
+  margin-bottom: 2px;
+}
+
+.dr-blower-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dr-blower-sub {
+  font-size: 10px;
+  font-weight: 700;
+  color: #666;
+  width: 20px;
+  flex-shrink: 0;
+}
+
+
+/* ════════════════════════════════════
+   LOG TABLE
+   ════════════════════════════════════ */
+
+.dr-table-section {
+  padding: 12px;
+}
+
+.dr-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: auto;
+  max-height: 560px;
+  -webkit-overflow-scrolling: touch;
+  position: relative;
+  border: 1px solid #d8d0c8;
+  border-radius: 12px;
+}
+
+
+/* ════════════════════════════════════
+   MAIN TABLE
+   ════════════════════════════════════ */
+
+.dr-table {
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+
+  width: max-content !important;
+  min-width: 100%;
+
+  table-layout: fixed;
+
+  font-size: 11px;
+}
+
+
+/* ════════════════════════════════════
+   ALL TABLE CELLS
+   ════════════════════════════════════ */
+
+.dr-table th,
+.dr-table td {
+  border-right: 1px solid #d8d0c8;
+  border-bottom: 1px solid #d8d0c8;
+
+  padding: 0;
+  margin: 0;
+
+  text-align: center;
+  vertical-align: middle;
+
+  box-sizing: border-box;
+}
+
+
+/* First vertical border */
+
+.dr-table th:first-child,
+.dr-table td:first-child {
+  border-left: 1px solid #d8d0c8;
+}
+
+
+/* Top border */
+
+.dr-table thead tr:first-child th {
+  border-top: 1px solid #d8d0c8;
+}
+
+
+/* ════════════════════════════════════
+   COLUMN WIDTHS
+   ════════════════════════════════════ */
+
+
+/* TIME COLUMN */
+
+.dr-col-time {
+  width: 105px !important;
+  min-width: 105px !important;
+  max-width: 105px !important;
+}
+
+
+/* TEMPERATURE COLUMNS */
+
+.dr-col-temp {
+  width: 125px !important;
+  min-width: 125px !important;
+  max-width: 125px !important;
+}
+
+
+/* NORMAL COLUMNS */
+
+.dr-col-normal {
+  width: 90px !important;
+  min-width: 90px !important;
+  max-width: 90px !important;
+}
+
+
+/* TEXT COLUMNS */
+
+.dr-col-text {
+  width: 105px !important;
+  min-width: 105px !important;
+  max-width: 105px !important;
+}
+
+
+/* REMARKS */
+
+.dr-col-remarks {
+  width: 140px !important;
+  min-width: 140px !important;
+  max-width: 140px !important;
+}
+
+
+/* TIMESTAMP */
+
+.dr-col-timestamp {
+  width: 105px !important;
+  min-width: 105px !important;
+  max-width: 105px !important;
+}
+
+
+/* SAVE */
+
+/* Wide enough to hold the edit-mode controls ("Save Changes" / "Cancel")
+   without clipping their borders. The 💾/✓/✎ icons sit comfortably too. */
+.dr-col-save {
+  width: 96px !important;
+  min-width: 96px !important;
+  max-width: 96px !important;
+}
+
+
+/* ════════════════════════════════════
+   STICKY HEADER
+   ════════════════════════════════════
+
+   IMPORTANT:
+   The complete THEAD is sticky.
+
+   Row 1 and Row 2 are NOT separately
+   sticky. This prevents the gap between
+   the two header rows while scrolling.
+   ════════════════════════════════════ */
+
+.dr-table thead {
+  position: sticky !important;
+  top: 0 !important;
+
+  z-index: 20;
+
+  background: #f5f0ea;
+}
+
+
+/* ════════════════════════════════════
+   HEADER ROW 1
+   ════════════════════════════════════ */
+
+.dr-thead-r1 th {
+  position: static !important;
+
+  top: auto !important;
+
+  z-index: auto;
+
+  background: #f5f0ea;
+
+  font-size: 11px;
+  font-weight: 700;
+
+  color: #333;
+
+  line-height: 1.3;
+
+  white-space: nowrap;
+
+  padding: 6px 4px !important;
+
+  text-align: center;
+
+  vertical-align: middle;
+
+  box-sizing: border-box;
+
+  border-top: 1px solid #d8d0c8 !important;
+
+  border-right: 1px solid #d8d0c8 !important;
+
+  border-bottom: 1px solid #d8d0c8 !important;
+}
+
+
+/* ════════════════════════════════════
+   HEADER ROW 2
+   ════════════════════════════════════ */
+
+.dr-thead-r2 th {
+  position: static !important;
+
+  top: auto !important;
+
+  z-index: auto;
+
+  background: #faf7f3;
+
+  font-size: 10px;
+
+  font-weight: 600;
+
+  color: #555;
+
+  white-space: nowrap;
+
+  padding: 5px 2px !important;
+
+  text-align: center;
+
+  vertical-align: middle;
+
+  box-sizing: border-box;
+
+  border-right: 1px solid #d8d0c8 !important;
+
+  border-bottom: 1px solid #d8d0c8 !important;
+}
+
+
+/* ════════════════════════════════════
+   TIME COLUMN — STICKY BOTH WAYS
+   ════════════════════════════════════
+
+   This is the important fix for the
+   Time header.
+
+   It remains visible when:
+   - scrolling vertically
+   - scrolling horizontally
+   ════════════════════════════════════ */
+
+.dr-th-time,
+.dr-td-time {
+  position: sticky !important;
+
+  left: 0 !important;
+
+  background: #f5f0ea;
+
+  white-space: nowrap;
+
+  width: 105px !important;
+
+  min-width: 105px !important;
+
+  max-width: 105px !important;
+
+  box-shadow: 2px 0 3px rgba(0, 0, 0, 0.07);
+}
+
+
+/* TIME HEADER */
+
+.dr-thead-r1 .dr-th-time {
+  position: sticky !important;
+
+  left: 0 !important;
+
+  top: 0 !important;
+
+  z-index: 50 !important;
+
+  background: #f5f0ea !important;
+
+  border-top: 1px solid #d8d0c8 !important;
+
+  border-right: 1px solid #d8d0c8 !important;
+
+  border-bottom: 1px solid #d8d0c8 !important;
+}
+
+
+/* TIME BODY */
+
+.dr-table tbody .dr-td-time {
+  position: sticky !important;
+
+  left: 0 !important;
+
+  z-index: 10;
+
+  background: #fdf8f4;
+}
+
+
+/* ════════════════════════════════════
+   TEMPERATURE GROUP HEADERS
+   ════════════════════════════════════
+
+   3 columns × 125px = 375px
+
+   Group 1:
+   Inlet
+   Outlet
+   Actual
+
+   Group 2:
+   IFBD
+   FBD
+   Chamber
+   ════════════════════════════════════ */
+
+.dr-temperature-group {
+  width: 375px !important;
+
+  min-width: 375px !important;
+
+  max-width: 375px !important;
+
+  padding: 6px 0 !important;
+
+  margin: 0 !important;
+
+  text-align: center;
+
+  vertical-align: middle;
+
+  background: #f5f0ea;
+
+  white-space: nowrap;
+
+  box-sizing: border-box;
+
+  border-top: 1px solid #d8d0c8 !important;
+
+  border-right: 1px solid #d8d0c8 !important;
+
+  border-bottom: 1px solid #d8d0c8 !important;
+}
+
+
+/*
+   IMPORTANT:
+
+   Use the SAME light border as every other
+   column.
+
+   Previously this was 2px and darker.
+*/
+
+.dr-temperature-group + .dr-temperature-group {
+  border-left: 1px solid #d8d0c8 !important;
+
+  margin-left: 0 !important;
+
+  padding-left: 0 !important;
+}
+
+
+/* ════════════════════════════════════
+   TEMPERATURE SUB HEADERS
+   ════════════════════════════════════ */
+
+.dr-temp-subheader {
+  width: 125px !important;
+
+  min-width: 125px !important;
+
+  max-width: 125px !important;
+
+  padding: 5px 2px !important;
+
+  margin: 0 !important;
+
+  text-align: center;
+
+  vertical-align: middle;
+
+  box-sizing: border-box;
+
+  border-left: 1px solid #d8d0c8 !important;
+
+  border-right: 1px solid #d8d0c8 !important;
+
+  border-bottom: 1px solid #d8d0c8 !important;
+}
+
+
+/*
+   IMPORTANT:
+
+   The divider between:
+
+   Actual | IFBD
+
+   is now EXACTLY the same light
+   1px border as the other columns.
+*/
+
+.dr-thead-r2 .dr-temp-subheader:nth-child(3) {
+  border-right: 1px solid #d8d0c8 !important;
+}
+
+.dr-thead-r2 .dr-temp-subheader:nth-child(4) {
+  border-left: 0 !important;
+}
+
+
+/* ════════════════════════════════════
+   HEADER BOTTOM BORDER
+   ════════════════════════════════════ */
+
+.dr-table thead tr:last-child th {
+  border-bottom: 1px solid #d8d0c8 !important;
+}
+
+
+/* ════════════════════════════════════
+   BODY TEMPERATURE COLUMNS
+   ════════════════════════════════════
+
+   1 = Time
+   2 = Inlet
+   3 = Outlet
+   4 = Actual
+   5 = IFBD
+   6 = FBD
+   7 = Chamber
+   ════════════════════════════════════ */
+
+.dr-table tbody td:nth-child(2),
+.dr-table tbody td:nth-child(3),
+.dr-table tbody td:nth-child(4),
+.dr-table tbody td:nth-child(5),
+.dr-table tbody td:nth-child(6),
+.dr-table tbody td:nth-child(7) {
+  width: 125px !important;
+
+  min-width: 125px !important;
+
+  max-width: 125px !important;
+
+  box-sizing: border-box;
+}
+
+
+/*
+   Same light border between
+   Actual and IFBD.
+*/
+
+.dr-table tbody td:nth-child(4) {
+  border-right: 1px solid #d8d0c8 !important;
+}
+
+
+/* ════════════════════════════════════
+   TEMPERATURE CELL
+   ════════════════════════════════════ */
+
+.dr-temp-cell {
+  width: 125px !important;
+
+  min-width: 125px !important;
+
+  max-width: 125px !important;
+
+  height: 34px !important;
+
+  padding: 0 !important;
+
+  margin: 0 !important;
+
+  overflow: hidden;
+
+  box-sizing: border-box;
+}
+
+
+/* ════════════════════════════════════
+   TEMPERATURE INPUT
+   ════════════════════════════════════
+
+   Allows:
+
+   1
+   10
+   100
+   105
+   120
+   250
+   999
+
+   without the cursor disappearing.
+   ════════════════════════════════════ */
+
+.dr-temp-input {
+  display: block !important;
+
+  width: 100% !important;
+
+  min-width: 0 !important;
+
+  max-width: 100% !important;
+
+  height: 34px !important;
+
+  border: none !important;
+
+  outline: none !important;
+
+  margin: 0 !important;
+
+  padding: 5px 4px !important;
+
+  font-size: 13px !important;
+
+  font-weight: 500;
+
+  text-align: center;
+
+  background: transparent;
+
+  color: #2d2d2d;
+
+  box-sizing: border-box !important;
+
+  -moz-appearance: textfield;
+}
+
+
+/* Remove Chrome number arrows */
+
+.dr-temp-input::-webkit-outer-spin-button,
+.dr-temp-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+
+  margin: 0;
+}
+
+
+/* Temperature input focus */
+
+.dr-temp-input:focus {
+  outline: none !important;
+
+  background: rgba(184, 92, 44, 0.08);
+}
+
+
+/* ════════════════════════════════════
+   NORMAL CELL INPUT
+   ════════════════════════════════════ */
+
+.dr-cell-input {
+  display: block;
+
+  width: 100% !important;
+
+  min-width: 0 !important;
+
+  max-width: 100% !important;
+
+  height: 34px !important;
+
+  border: none !important;
+
+  outline: none !important;
+
+  margin: 0 !important;
+
+  padding: 5px 4px !important;
+
+  font-size: 11px;
+
+  text-align: center;
+
+  background: transparent;
+
+  color: #2d2d2d;
+
+  box-sizing: border-box;
+
+  -moz-appearance: textfield;
+}
+
+
+/* Remove number arrows */
+
+.dr-cell-input::-webkit-outer-spin-button,
+.dr-cell-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+
+  margin: 0;
+}
+
+
+/* Cell input focus */
+
+.dr-cell-input:focus {
+  outline: none !important;
+
+  background: rgba(184, 92, 44, 0.06);
+}
+
+/* A saved cell that is NOT in edit mode is locked (read-only). It reads as a
+   plain value, not an editable field, so the operator cannot type into it
+   without first clicking Edit. */
+.dr-cell-input.dr-cell-locked {
+  background: transparent;
+  cursor: default;
+  color: #333;
+}
+
+.dr-cell-input.dr-cell-locked:focus {
+  background: transparent;
+}
+
+
+/* ════════════════════════════════════
+   BODY ROWS
+   ════════════════════════════════════ */
+
+.dr-table tbody tr {
+  height: 34px;
+}
+
+.dr-table tbody td {
+  height: 34px;
+
+  padding: 0 !important;
+
+  margin: 0 !important;
+}
+
+
+/* ════════════════════════════════════
+   TIME BODY
+   ════════════════════════════════════ */
+
+.dr-td-time {
+  background: #fdf8f4;
+
+  font-weight: 700;
+
+  color: #b85c2c;
+
+  font-size: 12px;
+
+  padding: 6px 4px !important;
+}
+
+
+/* ════════════════════════════════════
+   ALTERNATING ROWS
+   ════════════════════════════════════ */
+
+.dr-tr-alt td {
+  background: #fafaf8;
+}
+
+.dr-tr-alt .dr-td-time {
+  background: #fdf5f0;
+}
+
+
+/* ════════════════════════════════════
+   HOVER
+   ════════════════════════════════════ */
+
+.dr-table tbody tr:hover td {
+  background: #fdf3ee;
+}
+
+.dr-table tbody tr:hover .dr-td-time {
+  background: #fdf0e8;
+}
+
+
+/* ════════════════════════════════════
+   FOOTER BAR
+   ════════════════════════════════════ */
+
+.dr-footer-bar {
+  display: flex;
+
+  gap: 0;
+
+  flex-wrap: wrap;
+
+  border-bottom: 1px solid #e0dbd4;
+
+  background: #fafaf8;
+}
+
+.dr-footer-field {
+  flex: 1;
+
+  min-width: 160px;
+
+  padding: 12px 14px;
+
+  border-right: 1px solid #d8d0c8;
+
+  /* Horizontal separator between WRAPPED rows (Batch/Calibration row, the
+     full-width Total row, and the Incharge/Operator row). Without this the
+     wrapped rows ran together with no visible divider. */
+  border-bottom: 1px solid #d8d0c8;
+
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 5px;
+}
+
+.dr-footer-field:last-child {
+  border-right: none;
+}
+
+/* The full-width Total band has no neighbour to its right → drop the dangling
+   vertical separator so the line doesn't float at the row's edge. Its top/
+   bottom horizontal borders (from .dr-footer-field + the row above) frame it. */
+.dr-footer-total {
+  border-right: none;
+}
+
+
+/* ════════════════════════════════════
+   ACTIONS
+   ════════════════════════════════════ */
+
+.dr-actions {
+  padding: 14px 16px;
+
+  display: flex;
+
+  flex-wrap: wrap;
+
+  align-items: center;
+
+  gap: 10px;
+
+  background: #fafaf8;
+}
+
+.dr-save-btn {
+  background: #b85c2c;
+
+  color: #fff;
+
+  border: none;
+
+  padding: 10px 28px;
+
+  border-radius: 6px;
+
+  font-size: 13px;
+
+  font-weight: 700;
+
+  cursor: pointer;
+
+  transition: background 0.2s;
+}
+
+.dr-save-btn:hover:not(:disabled) {
+  background: #9e4c22;
+}
+
+.dr-save-btn:disabled {
+  opacity: 0.6;
+
+  cursor: not-allowed;
+}
+
+/* Hint shown under a disabled Save Log Sheet button until each of the 24 hourly
+   rows has at least one field filled. English on top, Hindi on the line below. */
+.dr-save-btn-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.dr-save-hint {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  text-align: center;
+  color: #9e4c22;
+}
+
+.dr-save-hint-en {
+  display: block;
+  font-size: 11px;
+}
+
+.dr-save-hint-hi {
+  display: block;
+  font-size: 10px;
+  color: #b07a52;
+  margin-top: 1px;
+  text-align: center;
+}
+
+.dr-reset-btn {
+  background: transparent;
+
+  color: #888;
+
+  border: 1px solid #ccc;
+
+  padding: 10px 18px;
+
+  border-radius: 6px;
+
+  font-size: 13px;
+
+  cursor: pointer;
+
+  flex-shrink: 0;
+}
+
+.dr-reset-btn:hover {
+  border-color: #b85c2c;
+}
+
+.dr-error {
+  color: #c0392b;
+
+  font-size: 13px;
+
+  font-weight: 600;
+
+  flex: 1 1 100%;
+}
+
+.dr-success {
+  color: #27ae60;
+
+  font-size: 13px;
+
+  font-weight: 600;
+
+  flex: 1 1 100%;
+}
+
+
+/* ════════════════════════════════════
+   MOBILE
+   ════════════════════════════════════ */
+
+@media (max-width: 640px) {
+
+  .dr-select-screen {
+    padding: 32px 14px;
+    gap: 16px;
+  }
+
+  .dr-select-block {
+    width: 92%;
+    padding: 20px 18px;
+  }
+
+  .dr-select-block-en { font-size: 17px; }
+  .dr-select-block-hi { font-size: 12px; }
+
+  .dr-title-bar {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .dr-back-btn {
+    padding: 4px 9px;
+    font-size: 11px;
+  }
+
+  .dr-title-company {
+    font-size: 13px;
+  }
+
+  .dr-title-main {
+    font-size: 11px;
+  }
+
+
+  .dr-meta-bar {
+    flex-direction: column;
+
+    padding: 10px;
+
+    gap: 8px;
+  }
+
+  .dr-meta-field {
+    min-width: 100%;
+  }
+
+
+  .dr-blower-bar {
+    flex-direction: column;
+  }
+
+  .dr-blower-card {
+    border-right: none;
+
+    border-bottom: 1px solid #d8d0c8;
+
+    flex-direction: row;
+
+    align-items: center;
+
+    flex-wrap: wrap;
+
+    gap: 10px;
+  }
+
+  .dr-blower-card:last-child {
+    border-bottom: none;
+  }
+
+  .dr-blower-title {
+    width: 70px;
+
+    flex-shrink: 0;
+
+    margin-bottom: 0;
+  }
+
+  .dr-blower-row {
+    flex: 1;
+  }
+
+
+  .dr-footer-bar {
+    flex-direction: column;
+  }
+
+  .dr-footer-field {
+    border-right: none;
+
+    border-bottom: 1px solid #d8d0c8;
+
+    min-width: 100%;
+  }
+
+  .dr-footer-field:last-child {
+    border-bottom: none;
+  }
+
+
+  .dr-actions {
+    padding: 12px 10px;
+  }
+
+  .dr-save-btn,
+  .dr-reset-btn {
+    flex: 1;
+
+    text-align: center;
+  }
+
+
+  /* ── Shrink sticky Time column on mobile ──
+     Frees horizontal space so the data
+     columns (Inlet / Outlet / etc.) are
+     clearly visible on small screens. */
+
+  /* The table is `table-layout: fixed`, so the
+     COLUMN width is driven by the <col> element
+     in the colgroup, NOT the th/td cells. Must
+     override .dr-col-time here or the width will
+     not change. */
+  .dr-col-time {
+    width: 40px !important;
+    min-width: 40px !important;
+    max-width: 40px !important;
+  }
+
+  .dr-th-time,
+  .dr-td-time,
+  .dr-thead-r1 .dr-th-time,
+  .dr-table tbody .dr-td-time {
+    width: 40px !important;
+    min-width: 40px !important;
+    max-width: 40px !important;
+  }
+
+  .dr-td-time {
+    font-size: 10px !important;
+    padding-left: 2px !important;
+    padding-right: 2px !important;
+  }
+
+  .dr-th-time {
+    font-size: 9px !important;
+    padding-left: 2px !important;
+    padding-right: 2px !important;
+  }
+
+  /* On phones the success toast sits at the BOTTOM-CENTER. */
+  .dr-toast {
+    left: 50%;
+    right: auto;
+    bottom: 20px;
+    transform: translateX(-50%);
+    max-width: 88vw;
+    text-align: center;
+  }
+}
+
+
+/* ════════════════════════════════════
+   BILINGUAL HELPERS
+   ════════════════════════════════════ */
+
+.dr-hi {
+  font-size: 9px;
+
+  color: #aaa;
+
+  font-weight: 400;
+
+  display: block;
+}
+
+.dr-title-hi {
+  font-size: 12px;
+
+  color: #f0c890;
+
+  font-weight: 400;
+}
+
+.dr-label-hi {
+  font-size: 10px;
+
+  color: #999;
+
+  font-weight: 400;
+}
+
+.dr-blower-hi {
+  font-size: 10px;
+
+  color: #999;
+
+  font-weight: 400;
+}
+
+
+/* ════════════════════════════════════
+   CALIBRATION TABLE
+   ════════════════════════════════════ */
+
+.dr-footer-cal {
+  flex: 1.5;
+
+  min-width: 200px;
+}
+
+.dr-cal-table {
+  border-collapse: collapse;
+
+  width: 100%;
+
+  margin-top: 10px;
+
+  font-size: 12px;
+}
+
+.dr-cal-table th,
+.dr-cal-table td {
+  border: 1px solid #d8d0c8;
+
+  padding: 4px 8px;
+
+  vertical-align: middle;
+}
+
+.dr-cal-table thead th {
+  background: #f5f0ea;
+
+  font-size: 11px;
+
+  font-weight: 700;
+
+  color: #444;
+
+  text-align: center;
+
+  line-height: 1.4;
+}
+
+.dr-cal-table tbody tr:nth-child(even) {
+  background: #fafaf8;
+}
+
+.dr-cal-label {
+  font-weight: 600;
+
+  font-size: 11px;
+
+  color: #555;
+
+  background: #faf7f3;
+
+  white-space: nowrap;
+}
+
+.dr-cal-input {
+  border: none !important;
+
+  background: transparent !important;
+
+  padding: 4px 6px !important;
+
+  font-size: 12px;
+
+  width: 100%;
+
+  box-sizing: border-box;
+}
+
+.dr-cal-input:focus {
+  outline: none;
+
+  background: rgba(184, 92, 44, 0.06) !important;
+}
+
+
+@media (max-width: 640px) {
+
+  .dr-footer-cal {
+    flex: 0 0 100%;
+  }
+
+}
+
+
+/* ════════════════════════════════════
+   TIMESTAMP
+   ════════════════════════════════════ */
+
+.dr-td-ts {
+  text-align: center;
+
+  padding: 2px 4px;
+
+  white-space: nowrap;
+
+  width: 105px !important;
+
+  min-width: 105px !important;
+
+  max-width: 105px !important;
+}
+
+.dr-ts-badge {
+  display: inline-block;
+
+  background: #e8f5e9;
+
+  color: #2e7d32;
+
+  font-size: 10px;
+
+  font-weight: 600;
+
+  padding: 3px 7px;
+
+  border-radius: 5px;
+
+  border: 1px solid #a5d6a7;
+
+  white-space: nowrap;
+}
+
+.dr-ts-empty {
+  color: #ccc;
+
+  font-size: 11px;
+}
+
+
+/* ════════════════════════════════════
+   SAVE BUTTON INSIDE TABLE
+   ════════════════════════════════════ */
+
+.dr-td-save {
+  text-align: center;
+
+  padding: 2px;
+
+  width: 96px !important;
+
+  min-width: 96px !important;
+
+  max-width: 96px !important;
+}
+
+.dr-row-save-btn {
+  background: transparent;
+
+  border: 1px solid #ccc;
+
+  border-radius: 4px;
+
+  padding: 3px 7px;
+
+  font-size: 12px;
+
+  cursor: pointer;
+
+  line-height: 1;
+
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+
+.dr-row-save-btn:hover {
+  background: #fdf3ee;
+
+  border-color: #b85c2c;
+}
+
+
+/* ════════════════════════════════════
+   SAVED ROW
+   ════════════════════════════════════ */
+
+.dr-row-saved td {
+  background: #f6fff6 !important;
+}
+
+.dr-row-saved .dr-td-time {
+  background: #edfaed !important;
+}
+
+.dr-row-saved .dr-row-save-btn {
+  border-color: #4caf50;
+
+  color: #2e7d32;
+
+  font-weight: 700;
+}
+
+
+/* ════════════════════════════════════
+   CALIBRATION HEADER
+   ════════════════════════════════════ */
+
+.dr-cal-table thead th {
+  background: #f5f0ea;
+
+  font-size: 10px;
+
+  font-weight: 700;
+
+  color: #444;
+
+  text-align: center;
+
+  padding: 4px 6px;
+
+  line-height: 1.4;
+}
+
+
+/* ════════════════════════════════════
+   CALIBRATION COLLAPSIBLE DROPDOWN
+   ════════════════════════════════════ */
+
+.dr-cal-details {
+  margin-top: 8px;
+
+  border: 1px solid #d8d0c8;
+
+  border-radius: 4px;
+
+  overflow: hidden;
+}
+
+.dr-cal-summary {
+  padding: 7px 12px;
+
+  font-size: 12px;
+
+  font-weight: 600;
+
+  color: #b85c2c;
+
+  background: #fdf8f4;
+
+  cursor: pointer;
+
+  list-style: none;
+
+  display: flex;
+
+  align-items: center;
+
+  justify-content: space-between;
+
+  user-select: none;
+}
+
+.dr-cal-summary::-webkit-details-marker {
+  display: none;
+}
+
+.dr-cal-summary::after {
+  content: '▼';
+
+  font-size: 10px;
+
+  color: #b85c2c;
+}
+
+details[open] .dr-cal-summary::after {
+  content: '▲';
+}
+
+.dr-cal-details[open] .dr-cal-table {
+  border-top: 1px solid #d8d0c8;
+}
+
+/* ── Save button locked after first stamp ── */
+.dr-row-save-btn:disabled       { opacity: 1; cursor: not-allowed; }
+.dr-row-save-btn:disabled:hover { background: transparent; border-color: #4caf50; }
+
+/* Per-hour shared-save error — compact, lives inside the Save cell
+   so it never reflows the fixed-colgroup log table. */
+.dr-row-save-err {
+  margin-top: 2px;
+  max-width: 72px;
+  color: #c0392b;
+  font-size: 9px;
+  line-height: 1.1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ════════════════════════════════════
+   Operator Name cell (hourly log) — read-only; who pressed Save for the hour.
+   Mirrors the timestamp cell styling with a distinct colour.
+   ════════════════════════════════════ */
+.dr-td-operator {
+  text-align: center;
+  padding: 2px 4px;
+  /* Match the column's own width (dr-col-text = 105px). An earlier 120px here
+     was WIDER than the column, so the nowrap badge overflowed into the
+     Maintenance column. Keep it within the column and let a long name wrap. */
+  width: 105px !important;
+  min-width: 105px !important;
+  max-width: 105px !important;
+  overflow: hidden;
+}
+
+.dr-operator-badge {
+  display: inline-block;
+  max-width: 100%;
+  background: #e3f2fd;
+  color: #1565c0;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 5px;
+  border-radius: 4px;
+  border: 1px solid #90caf9;
+  /* Wrap a long operator name inside the cell instead of spilling over the
+     Maintenance column. */
+  white-space: normal;
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+}
+
+/* ════════════════════════════════════
+   Maintenance cell (hourly log) — two independent selectable options, each
+   with its own recorded time shown beside it.
+   ════════════════════════════════════ */
+.dr-col-maint {
+  width: 200px;
+}
+
+.dr-td-maint {
+  padding: 3px 5px;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.dr-maint-opt {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  line-height: 1.3;
+  margin: 2px 0;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.dr-maint-opt input[type="checkbox"] {
+  margin: 0;
+  cursor: pointer;
+}
+
+.dr-maint-label {
+  color: #333;
+}
+
+.dr-maint-time {
+  margin-left: auto;
+  background: #e8f5e9;
+  color: #2e7d32;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid #a5d6a7;
+  white-space: nowrap;
+}
+
+/* ════════════════════════════════════
+   Total Production of the Day — formula bar
+   fine powder + crust(papadi) + startup + packed production = Total
+   ════════════════════════════════════ */
+.dr-footer-total {
+  flex: 1 1 100%;
+}
+
+.dr-total-formula {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.dr-total-part {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  background: #faf7f2;
+  border: 1.5px solid #c9b79f;
+  border-radius: 8px;
+  padding: 6px 10px;
+  min-width: 90px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.dr-total-part-label {
+  font-size: 10px;
+  color: #8a7f70;
+  white-space: nowrap;
+}
+
+.dr-total-input {
+  width: 80px;
+  text-align: center;
+  font-weight: 700;
+  font-size: 14px;
+  border: none;
+  background: transparent;
+  color: #6b4a2b;
+  outline: none;
+  -moz-appearance: textfield;
+}
+.dr-total-input::-webkit-outer-spin-button,
+.dr-total-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+.dr-total-op {
+  font-size: 18px;
+  font-weight: 700;
+  color: #b85c2c;
+  padding-bottom: 10px;
+}
+
+.dr-total-result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  background: #b85c2c;
+  border-radius: 8px;
+  padding: 6px 14px;
+  min-width: 90px;
+}
+
+.dr-total-result-label {
+  font-size: 10px;
+  color: #f3dccb;
+}
+
+.dr-total-result-value {
+  font-size: 16px;
+  font-weight: 700;
+  color: #fff;
+}
+
+/* ── Production breakdown: No. of Bags × Quantity = Total, per part ── */
+.dr-prod-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.dr-prod-head,
+.dr-prod-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 160px) minmax(80px, 1fr) minmax(80px, 1fr) minmax(80px, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.dr-prod-head-cell {
+  font-size: 10px;
+  color: #8a7f70;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.dr-prod-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: #6b4a2b;
+}
+
+.dr-prod-input {
+  width: 100%;
+  box-sizing: border-box;
+  text-align: center;
+  font-weight: 700;
+  font-size: 14px;
+  color: #6b4a2b;
+  background: #faf7f2;
+  border: 1.5px solid #c9b79f;
+  border-radius: 8px;
+  padding: 7px 8px;
+  outline: none;
+}
+
+.dr-prod-input:focus {
+  border-color: #b85c2c;
+}
+
+.dr-prod-total {
+  background: #f5f0ea;
+  border-style: dashed;
+}
+
+.dr-prod-sum {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  background: #b85c2c;
+  border-radius: 8px;
+  padding: 8px 14px;
+}
+
+.dr-prod-sum-label {
+  font-size: 12px;
+  color: #f3dccb;
+}
+
+/* Per-row captions above the three boxes — phones only. */
+.dr-prod-cap { display: none; }
+
+@media (max-width: 640px) {
+  .dr-prod-head { display: none; }
+  .dr-prod-row {
+    grid-template-columns: 1fr 1fr 1fr;
+    row-gap: 2px;
+  }
+  .dr-prod-name {
+    grid-column: 1 / -1;
+  }
+  .dr-prod-cap {
+    display: block;
+    font-size: 10px;
+    line-height: 1.2;
+    color: #8a7f70;
+    text-align: center;
+    align-self: end;
+  }
+}
+
+/* ════════════════════════════════════
+   SUCCESS TOAST
+   ════════════════════════════════════
+
+   Shown after a successful per-hour Save
+   or Save Log Sheet, then auto-dismissed
+   by the component after 3 seconds.
+
+   Default (laptop / desktop): BOTTOM-RIGHT.
+   Mobile (<=640px, see media block above):
+   BOTTOM-CENTER.
+   ════════════════════════════════════ */
+
+.dr-toast {
+  position: fixed;
+
+  bottom: 24px;
+  right: 24px;
+
+  z-index: 1000;
+
+  background: #2e7d32;
+
+  color: #fff;
+
+  font-size: 14px;
+  font-weight: 600;
+
+  padding: 12px 18px;
+
+  border-radius: 8px;
+
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+
+  pointer-events: none;
+
+  animation: dr-toast-in 0.22s ease-out;
+}
+
+@keyframes dr-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* The mobile override uses translateX(-50%) for horizontal centering, so the
+   entrance transform there is overridden to keep the centered position. */
+@media (max-width: 640px) {
+  @keyframes dr-toast-in {
+    from {
+      opacity: 0;
+      transform: translate(-50%, 10px);
+    }
+    to {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+  }
+}
+
+
+/* ════════════════════════════════════
+   EDIT HISTORY (FEAT-001)
+   Timestamp trail (Original / Edited …), per-row Edit / Save Changes / Cancel
+   controls, and per-field muted edit-history under edited fields.
+   ════════════════════════════════════ */
+
+/* The Timestamp column now carries a multi-entry trail; allow it to wrap
+   instead of overflowing the fixed column width. */
+.dr-td-ts .dr-ts-badge {
+  white-space: normal;
+  line-height: 1.4;
+  text-align: center;
+  max-width: 100%;
+}
+
+/* Edit / Save Changes / Cancel controls, stacked in the Save cell. */
+.dr-row-edit-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+/* In-cell row buttons size to their content and sit centred in the Save
+   column, so the icon buttons (✓ / ✎) are compact and the wider text buttons
+   ("Save Changes" / "Cancel") stay only as wide as they need. */
+.dr-row-edit-controls .dr-row-save-btn,
+.dr-row-edit-btn,
+.dr-row-cancel-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-width: 30px;
+  min-height: 22px;
+  box-sizing: border-box;
+  background: transparent;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  padding: 3px 8px;
+  font-size: 10px;
+  white-space: nowrap;
+  cursor: pointer;
+  line-height: 1.2;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+/* Save Changes — a clear primary (green) bordered button so it reads as the
+   main action while editing. */
+.dr-row-edit-controls .dr-row-save-btn {
+  border-color: #4caf50;
+  color: #2e7d32;
+  font-weight: 700;
+}
+
+.dr-row-edit-controls .dr-row-save-btn:hover {
+  background: #eafaea;
+  border-color: #2e7d32;
+}
+
+.dr-row-edit-btn:hover {
+  background: #eef5ff;
+  border-color: #1565c0;
+}
+
+.dr-row-cancel-btn:hover {
+  background: #fdecea;
+  border-color: #c0392b;
+}
+
+.dr-row-edit-controls .dr-row-save-btn:disabled,
+.dr-row-edit-btn:disabled,
+.dr-row-cancel-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Per-field edit history — muted latest-edit time + previous values, shown
+   directly under the current value. Centred and compact so it does not reflow
+   the fixed-colgroup log table. */
+/* A cell that shows edit history stacks the value input + the history block.
+   Keep it a normal table-cell (so column widths are unaffected) and rely on its
+   vertical-align:middle to centre the whole group in the row. The input drops
+   its rigid 34px height here so the value + history form a compact block that
+   sits in the MIDDLE of the row — matching plain, unedited cells — instead of
+   the value riding at the top. */
+.dr-cell-has-hist {
+  vertical-align: middle !important;
+}
+
+.dr-cell-has-hist .dr-cell-input {
+  height: auto !important;
+  padding: 2px 4px !important;
+}
+
+.dr-field-hist {
+  margin-top: 3px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #8a7f70;
+  text-align: center;
+}
+
+/* Latest-edit timestamp, shown directly under the current value. */
+.dr-field-hist-latest {
+  display: block;
+  color: #1565c0;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Each previous value, shown in a LIGHT/muted form (always visible —
+   no click-to-expand), newest-first, each with its own timestamp. */
+.dr-field-hist-prev {
+  display: block;
+  margin-top: 1px;
+  color: #a79d8f;
+  font-style: italic;
+  white-space: nowrap;
+}
+
+.dr-field-hist-ts {
+  color: #b7ab99;
+}
+
+/* ════════════════════════════════════
+   RANGE CAUTION WARNING
+   Shown below a cell when the entered
+   value is outside avg ± 5 of the last
+   4 filled rows.
+   ════════════════════════════════════ */
+
+.dr-range-warn {
+  display: block;
+  margin-top: 3px;
+  padding: 3px 4px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #b85c00;
+  background: #fff8e1;
+  border: 1px solid #ffe082;
+  border-radius: 3px;
+  white-space: normal;
+  word-break: break-word;
+  text-align: center;
+}
+
+.dr-range-warn-msg {
+  display: block;
+  margin-bottom: 4px;
+}
+
+/* Edit / Proceed Anyway buttons inside the caution box */
+.dr-range-warn-btns {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 4px;
+  width: 100%;
+}
+
+.dr-range-btn {
+  width: 100%;
+  padding: 4px 6px;
+  font-size: 10px;
+  font-weight: 700;
+  border: none;
+  border-radius: 3px;
+  cursor: pointer;
+  line-height: 1.4;
+  white-space: normal;
+  word-break: break-word;
+  text-align: center;
+}
+
+.dr-range-btn-edit {
+  background: #ef6c00;
+  color: #fff;
+}
+
+.dr-range-btn-edit:hover {
+  background: #c65a00;
+}
+
+.dr-range-btn-proceed {
+  background: #555;
+  color: #fff;
+}
+
+.dr-range-btn-proceed:hover {
+  background: #333;
+}
+
+/* Cell that is blocked because another cell in the same row has an
+   unacknowledged out-of-range value */
+.dr-cell-range-blocked .dr-cell-input {
+  background: #f5f5f5 !important;
+  color: #bbb !important;
+  cursor: not-allowed !important;
+}
+
+/* Input that was proceeded — the <td> is the hover target */
+.dr-cell-proceeded {
+  cursor: pointer;
+}
+
+/* The actual input is hidden; the span shows the value with underline */
+.dr-cell-proceeded-hidden {
+  display: none !important;
+}
+
+.dr-cell-proceeded-label {
+  position: relative;
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 700;
+  color: #000;
+  text-decoration: underline;
+  text-decoration-color: #000;
+  text-decoration-thickness: 2.5px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  padding: 2px 4px;
+  text-align: center;
+  width: 100%;
+}
+
+/* Reason tooltip — inside the label span, floated above it */
+.dr-proceeded-reason {
+  display: none;
+  position: absolute;
+  z-index: 200;
+  /* sits above the label — label is ~20px tall, add 6px gap */
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #212121;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  padding: 5px 9px;
+  border-radius: 4px;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.32);
+  pointer-events: none;
+}
+
+/* Arrow pointing down toward the label */
+.dr-proceeded-reason::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 5px solid transparent;
+  border-top-color: #212121;
+}
+
+/* Click adds this class via state — shows tooltip on both desktop and mobile */
+.dr-proceeded-reason-visible {
+  display: block !important;
+}
+
+/* On phones the warning wraps under the input nicely — keep it readable */
+@media (max-width: 640px) {
+  .dr-range-warn {
+    font-size: 9px;
+    padding: 2px 3px;
+    line-height: 1.3;
+  }
+
+  .dr-range-btn {
+    font-size: 9px;
+    padding: 3px 5px;
+  }
+}
+
+
+/* ════════════════════════════════════
+   RECORDS BUTTON ON SELECTION SCREEN
+   ════════════════════════════════════ */
+
+/* Records block — same layout as dryer blocks but blue-toned */
+.dr-select-block-records {
+  background: #f0f4fa !important;
+  border-color: #2e6da4 !important;
+}
+.dr-select-block-records:hover {
+  background: #ddeaf8 !important;
+  border-color: #1a4f7a !important;
+  box-shadow: 0 4px 16px rgba(46,109,164,0.15) !important;
+}
+.dr-select-block-records .dr-select-block-en {
+  color: #2e6da4 !important;
+}
+.dr-select-block-records .dr-select-block-hi {
+  color: #5a8ab8 !important;
+}
+
+/* ════════════════════════════════════
+   RECORDS VIEW WRAPPER + TOP BAR
+   ════════════════════════════════════ */
+
+.dr-records-view {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.dr-records-topbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  background: #f0f4fa;
+  border-bottom: 1px solid #d0dae8;
+}
+
+.dr-records-back-btn {
+  background: #fff;
+  border: 1px solid #2e6da4;
+  border-radius: 8px;
+  padding: 7px 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #2e6da4;
+  cursor: pointer;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+.dr-records-back-btn:hover {
+  background: #ddeaf8;
+}
+
+.dr-records-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #2d2d2d;
+}
+
+.dr-records-loading {
+  padding: 24px;
+  text-align: center;
+  color: #888;
+  font-size: 13px;
+}
+
+
+/* ════════════════════════════════════
+   ALREADY-SAVED BANNER
+   ════════════════════════════════════ */
+
+.dr-log-saved-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: #fff8e1;
+  border: 1.5px solid #f9a825;
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: #5d4037;
+  line-height: 1.5;
+}
+
+.dr-log-saved-icon {
+  font-size: 18px;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.dr-log-saved-text {
+  flex: 1;
+}
+
+
+/* ════════════════════════════════════
+   ACTIONS / SAVE BUTTON
+   ════════════════════════════════════ */
+
+.dr-actions {
+  padding: 14px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  background: #fafaf8;
+  border-top: 1px solid #e0dbd4;
+}
+
+.dr-save-btn {
+  background: #b85c2c;
+  color: #fff;
+  border: none;
+  padding: 10px 28px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.dr-save-btn:hover:not(:disabled) {
+  background: #9e4c22;
+}
+
+.dr-save-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.dr-row-save-btn {
+  background: transparent;
+  border: 1px solid #ccc;
+  color: #666;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.dr-row-save-btn:hover:not(:disabled) {
+  border-color: #b85c2c;
+  color: #b85c2c;
+}
+
+.dr-row-save-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ════════════════════════════════════
+   TOAST NOTIFICATION
+   ════════════════════════════════════ */
+
+.dr-toast {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  background: #27ae60;
+  color: #fff;
+  padding: 12px 20px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  z-index: 1000;
+  animation: slideIn 0.3s ease;
+}
+
+@keyframes slideIn {
+  from { transform: translateX(400px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+@media (max-width: 640px) {
+  .dr-toast {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+  }
+}
+
+/* ════════════════════════════════════
+   PRODUCTION BREAKDOWN
+   ════════════════════════════════════ */
+
+.dr-footer-field {
+  padding: 14px 16px;
+  border-top: 1px solid #e0dbd4;
+}
+
+.dr-prod-grid {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.dr-prod-head {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 1fr;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 11px;
+  color: #666;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #d8d0c8;
+}
+
+.dr-prod-head-name {
+  text-align: left;
+}
+
+.dr-prod-head-cell {
+  text-align: center;
+}
+
+.dr-prod-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 1fr;
+  gap: 8px;
+  align-items: center;
+}
+
+.dr-prod-name {
+  font-weight: 600;
+  font-size: 11px;
+  color: #333;
+  text-align: left;
+}
+
+.dr-prod-input {
+  padding: 6px 8px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font-size: 11px;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.dr-prod-input:focus {
+  outline: none;
+  border-color: #b85c2c;
+  background: #fff;
+}
+
+.dr-prod-total {
+  background: #f5f0ea;
+  color: #2d2d2d;
+  font-weight: 600;
+}
+
+.dr-prod-sum {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 2px solid #d8d0c8;
+  font-size: 13px;
+  font-weight: 700;
+  color: #b85c2c;
+}
+
+.dr-prod-sum-label {
+  color: #2d2d2d;
+}
+
+.dr-total-result-value {
+  color: #b85c2c;
+  font-size: 16px;
+}
+
+/* ════════════════════════════════════
+   CALIBRATION SECTION
+   ════════════════════════════════════ */
+
+.dr-calibration-details {
+  padding: 12px 16px;
+  border-top: 1px solid #e0dbd4;
+  background: #fafaf8;
+}
+
+.dr-calibration-summary {
+  font-weight: 700;
+  font-size: 12px;
+  color: #333;
+  cursor: pointer;
+  user-select: none;
+  padding: 8px 0;
+}
+
+.dr-calibration-summary:hover {
+  color: #b85c2c;
+}
+
+.dr-calibration-table {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+}
+
+.dr-calibration-table tr {
+  border-bottom: 1px solid #e0dbd4;
+}
+
+.dr-calibration-table td {
+  padding: 10px 8px;
+  vertical-align: middle;
+}
+
+.dr-cal-label {
+  font-weight: 600;
+  font-size: 11px;
+  color: #333;
+  min-width: 150px;
+}
+
+.dr-calibration-table input {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font-size: 11px;
+  box-sizing: border-box;
+}
+
+/* ════════════════════════════════════
+   MAINTENANCE COLUMN STYLING
+   ════════════════════════════════════ */
+
+.dr-td-maintenance {
+  padding: 2px !important;
+  font-size: 9px !important;
+}
+
+.dr-td-maintenance label {
+  display: block;
+  margin: 2px 0;
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.dr-td-maintenance input {
+  cursor: pointer;
+  margin-right: 2px;
+}
+
+/* ════════════════════════════════════
+   BLOWER BAR STYLING
+   ════════════════════════════════════ */
+
+.dr-blower-bar {
+  display: flex;
+  gap: 0;
+  border-bottom: 1px solid #e0dbd4;
+  background: #fafaf8;
+  flex-wrap: wrap;
+}
+
+.dr-blower-card {
+  flex: 1;
+  min-width: 120px;
+  padding: 10px 14px;
+  border-right: 1px solid #d8d0c8;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dr-blower-card:last-child {
+  border-right: none;
+}
+
+.dr-blower-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #b85c2c;
+  margin-bottom: 2px;
+}
+
+.dr-blower-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dr-blower-sub {
+  font-size: 10px;
+  font-weight: 700;
+  color: #666;
+  width: 20px;
+  flex-shrink: 0;
+}
+
+.dr-input-sm {
+  width: 70px;
+  padding: 4px 6px;
+  font-size: 11px;
+  border: 1px solid #ccc;
+  border-radius: 3px;
+  box-sizing: border-box;
+}
+
+/* ════════════════════════════════════
+   MAINTENANCE CHECKBOX STYLING
+   ════════════════════════════════════ */
+
+input[type="checkbox"] {
+  cursor: pointer;
+  width: 14px;
+  height: 14px;
+  accent-color: #b85c2c;
+}
+
+input[type="checkbox"]:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* ════════════════════════════════════
+   RESPONSIVE
+   ════════════════════════════════════ */
+
+@media (max-width: 640px) {
+  .dr-actions {
+    padding: 12px 10px;
+  }
+
+  .dr-save-btn {
+    flex: 1;
+    text-align: center;
+  }
+
+  .dr-blower-bar {
+    flex-direction: column;
+  }
+
+  .dr-blower-card {
+    border-right: none;
+    border-bottom: 1px solid #d8d0c8;
+  }
+
+  .dr-blower-card:last-child {
+    border-bottom: none;
+  }
+
+  .dr-prod-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .dr-prod-head {
+    display: none;
+  }
+
+  .dr-prod-row {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .dr-prod-name {
+    font-weight: 700;
+    font-size: 12px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid #e0dbd4;
+  }
+
+  .dr-prod-input {
+    width: 100%;
+  }
+
+  .dr-prod-sum {
+    flex-direction: column;
+    gap: 8px;
+    text-align: center;
+  }
+
+  .dr-calibration-table td {
+    display: block;
+    width: 100%;
+    padding: 8px 0;
+    border: none;
+    border-bottom: 1px solid #e0dbd4;
+  }
+
+  .dr-cal-label {
+    font-weight: 700;
+    padding-bottom: 8px;
+    display: block;
+  }
+
+  .dr-calibration-table input {
+    width: 100%;
+  }
+}

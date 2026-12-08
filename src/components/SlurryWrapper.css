@@ -1,0 +1,70 @@
+/* ════════════════════════════════════
+   SLURRY WRAPPER — Sub-tab navigation
+   ════════════════════════════════════ */
+
+.sw-wrapper {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+/* ── Tab bar — no scroll, spread evenly ── */
+.sw-tab-bar {
+  display: flex;
+  background: #1a1a1a;
+  border-bottom: 2px solid #b85c2c;
+  padding: 0;
+}
+
+.sw-tab-btn {
+  flex: 1;                    /* equal width, fills the bar */
+  background: transparent;
+  border: none;
+  color: #aaa;
+  padding: 12px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  text-align: center;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+  transition: color 0.15s, border-color 0.15s;
+}
+.sw-tab-btn:hover { color: #f0c890; }
+.sw-tab-active {
+  color: #f0c890 !important;
+  border-bottom-color: #b85c2c !important;
+}
+
+/* ── Content ── */
+/* max-width:100% + overflow-x guard so a wide inner table scrolls INSIDE its own
+   container and never pushes the whole page sideways on mobile. */
+.sw-wrapper { max-width: 100%; }
+.sw-content { width: 100%; max-width: 100%; overflow-x: hidden; }
+
+/* ── Mobile ── */
+@media (max-width: 640px) {
+  /* Let the three tab names wrap and shrink instead of forcing the bar wider
+     than the screen (which made the whole page slide sideways). */
+  .sw-tab-bar { padding: 0; }
+  .sw-tab-btn {
+    padding: 9px 4px;
+    font-size: 10.5px;
+    line-height: 1.2;
+    white-space: normal;       /* allow wrapping so full name is visible */
+    min-width: 0;
+    word-break: break-word;
+    hyphens: auto;
+  }
+}
+
+/* ── Lazy-load placeholder ── */
+.sw-loading {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 3rem;
+  color: #888;
+  font-size: 14px;
+}

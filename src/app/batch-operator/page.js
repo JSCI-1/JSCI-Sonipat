@@ -2,21 +2,16 @@
 
 import Header from '@/components/Header'
 import TopNav from '@/components/TopNav'
-import '../page.css'
+import SlurryWrapper from '@/components/SlurryWrapper'
 
-export default function BatchOperator() {
+export default function BatchOperatorPage() {
   return (
     <div className="app">
       <Header />
       <TopNav />
-
       <main className="main-content">
-        <div className="dashboard-section">
-          <h1>Batch Operator</h1>
-          <p>Create, track, and manage batches across all stations</p>
-        </div>
+        <SlurryWrapper />
       </main>
-
       <footer className="app-footer">
         <span>Online</span>
         <span>SONIPAT/PROD/01 · Rev 01</span>

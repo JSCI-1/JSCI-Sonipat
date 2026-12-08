@@ -2,21 +2,24 @@
 
 import Header from '@/components/Header'
 import TopNav from '@/components/TopNav'
-import '../page.css'
+import React, { Suspense } from 'react'
 
-export default function QualityControl() {
+const QualityCheck = React.lazy(() => import('@/components/QualityCheck/QualityCheck'))
+
+function QualityControlLoader() {
+  return <div style={{ padding: '40px', textAlign: 'center' }}>Loading...</div>
+}
+
+export default function QualityControlPage() {
   return (
     <div className="app">
       <Header />
       <TopNav />
-
       <main className="main-content">
-        <div className="dashboard-section">
-          <h1>Quality Control</h1>
-          <p>Quality checks, test results, and defect tracking</p>
-        </div>
+        <Suspense fallback={<QualityControlLoader />}>
+          <QualityCheck user={null} />
+        </Suspense>
       </main>
-
       <footer className="app-footer">
         <span>Online</span>
         <span>SONIPAT/PROD/01 · Rev 01</span>
@@ -24,3 +27,4 @@ export default function QualityControl() {
     </div>
   )
 }
+
