@@ -33,6 +33,7 @@ const DEFAULT_INPUT_OPTIONS = [
 //   07:00–18:59 → 'Day'   (morning 7 AM to evening 7 PM)
 //   19:00–06:59 → 'Night' (evening 7 PM to morning 7 AM)
 function autoShift() {
+  if (typeof window === 'undefined') return 'Day' // Default for SSR
   const hour = new Date().toLocaleString('en-IN', {
     hour: 'numeric', hour12: false, timeZone: 'Asia/Kolkata',
   })

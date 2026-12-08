@@ -46,10 +46,12 @@ const SLURRY_MOTORS = [
 // ── Helpers ────────────────────────────────────────────────
 
 function todayISO() {
+  if (typeof window === 'undefined') return '2024-01-01' // Default for SSR
   return new Date().toISOString().slice(0, 10)
 }
 
 function stamp12hr() {
+  if (typeof window === 'undefined') return '00:00:00 AM' // Default for SSR
   const now = new Date()
   const opts = {
     hour: '2-digit', minute: '2-digit', second: '2-digit',

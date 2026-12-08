@@ -97,6 +97,7 @@ function emptyMotorEntry() {
 // hh:mm:ss AM/PM in IST (display only — the authoritative save moment is the
 // server-side saved_at / created_at captured by Supabase on the actual save).
 function stamp12hr() {
+  if (typeof window === 'undefined') return '00:00:00 AM' // Default for SSR
   return new Date().toLocaleTimeString('en-IN', {
     hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true,
     timeZone: 'Asia/Kolkata',
@@ -182,6 +183,7 @@ function motorHasData(mf) {
 // Stable per-fill draft key so each per-row hourly Save for THIS job card
 // groups together and can be associated with the job card id at submit time.
 function newDraftKey() {
+  if (typeof window === 'undefined') return 'tjc-ssr-default' // Default for SSR
   const rnd = (typeof crypto !== 'undefined' && crypto.randomUUID)
     ? crypto.randomUUID()
     : `${Date.now()}-${Math.random().toString(36).slice(2)}`
@@ -252,6 +254,16 @@ function emptyForm() {
 }
 
 function emptyMotorForm() {
+  if (typeof window === 'undefined') {
+    return {
+      running_date: '2024-01-01',
+      checked_by: '',
+      remark: '',
+      motor_variant: '10L',
+      motors_10l: [],
+      motors_6l: [],
+    }
+  }
   const today = new Date().toISOString().slice(0, 10)
   return {
     running_date: today,
