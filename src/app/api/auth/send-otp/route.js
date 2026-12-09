@@ -65,27 +65,40 @@ export async function POST(request) {
 
     // Send OTP via Interakt WhatsApp
     try {
-      const response = await fetch('https://api.interakt.ai/api/v2/sendMessage', {
+      // Interakt API: Authorization header uses the API key directly as Bearer token
+      // Phone must be without +91 prefix, just 10 digits
+      const phoneForInterakt = normalizedPhone.slice(-10)
+
+      const interaktBody = {
+        countryCode: '+91',
+        phoneNumber: phoneForInterakt,
+        callbackData: 'otp_login',
+        type: 'Template',
+        template: {
+          name: process.env.INTERAKT_WHATSAPP_TEMPLATE_NAME || 'JSCI_LOGIN_OTP',
+          languageCode: 'en',
+          bodyValues: [otp],
+        },
+      }
+
+      const response = await fetch('https://api.interakt.ai/v1/public/message/', {
         method: 'POST',
         headers: {
-          'Authorization': `Basic ${Buffer.from(`user:${process.env.INTERAKT_API_KEY}`).toString('base64')}`,
+          'Authorization': `Basic ${process.env.INTERAKT_API_KEY}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          phone: formattedPhone,
-          type: 'template',
-          templateName: process.env.INTERAKT_WHATSAPP_TEMPLATE_NAME || 'JSCI_LOGIN_OTP',
-          templateParams: [otp],
-        }),
+        body: JSON.stringify(interaktBody),
       })
 
+      const result = await response.text()
+      console.log('Interakt response:', response.status, result)
+
       if (!response.ok) {
-        const error = await response.text()
-        console.error('Interakt API error:', error)
+        console.error('Interakt API error:', response.status, result)
       }
     } catch (interaktError) {
       console.error('Interakt send error:', interaktError)
-      // Don't fail - OTP is stored and can be used
+      // Don't fail — OTP is stored in DB and can still be verified
     }
 
     return Response.json(
