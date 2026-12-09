@@ -64,9 +64,8 @@ export async function POST(request) {
     }
 
     // Send OTP via Interakt WhatsApp
+    let interaktStatus = 'unknown'
     try {
-      // Interakt API: Authorization header uses the API key directly as Bearer token
-      // Phone must be without +91 prefix, just 10 digits
       const phoneForInterakt = normalizedPhone.slice(-10)
 
       const interaktBody = {
@@ -91,21 +90,19 @@ export async function POST(request) {
       })
 
       const result = await response.text()
-      console.log('Interakt response:', response.status, result)
+      interaktStatus = `${response.status}: ${result}`
+      console.log('Interakt response:', interaktStatus)
 
-      if (!response.ok) {
-        console.error('Interakt API error:', response.status, result)
-      }
     } catch (interaktError) {
+      interaktStatus = `exception: ${interaktError.message}`
       console.error('Interakt send error:', interaktError)
-      // Don't fail — OTP is stored in DB and can still be verified
     }
 
+    // DEV: log OTP to console so it can be found in Vercel logs
+    console.log(`OTP for ${formattedPhone}: ${otp} | Interakt: ${interaktStatus}`)
+
     return Response.json(
-      {
-        success: true,
-        message: 'OTP sent to WhatsApp',
-      },
+      { success: true, message: 'OTP sent to WhatsApp', _debug_interakt: interaktStatus },
       { status: 200 }
     )
   } catch (error) {
