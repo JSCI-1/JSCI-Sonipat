@@ -25,6 +25,37 @@
   margin-top: 2px;
 }
 
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.header-username {
+  font-size: 13px;
+  color: #ddd;
+  white-space: nowrap;
+}
+
+.header-logout-btn {
+  background: transparent;
+  border: 1px solid #555;
+  color: #ccc;
+  padding: 5px 12px;
+  border-radius: 4px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+
+.header-logout-btn:hover {
+  background: #d9534f;
+  border-color: #d9534f;
+  color: #fff;
+}
+
 @media (max-width: 640px) {
   .header {
     padding: 10px 14px;
@@ -36,5 +67,17 @@
 
   .header-subtitle {
     font-size: 10px;
+  }
+
+  .header-username {
+    font-size: 12px;
+    max-width: 100px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .header-logout-btn {
+    padding: 4px 10px;
+    font-size: 11px;
   }
 }
