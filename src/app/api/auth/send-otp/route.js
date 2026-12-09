@@ -64,21 +64,10 @@ export async function POST(request) {
     }
 
     // Send OTP via Interakt WhatsApp
+    // Docs: https://www.interakt.shop/resource-center/how-to-send-whatsapp-templates-using-apis-webhooks/
     let interaktStatus = 'unknown'
     try {
-      const phoneForInterakt = normalizedPhone.slice(-10)
-
-      const interaktBody = {
-        countryCode: '+91',
-        phoneNumber: phoneForInterakt,
-        callbackData: 'otp_login',
-        type: 'Template',
-        template: {
-          name: process.env.INTERAKT_WHATSAPP_TEMPLATE_NAME || 'JSCI_LOGIN_OTP',
-          languageCode: 'en',
-          bodyValues: [otp],
-        },
-      }
+      const phoneForInterakt = normalizedPhone.slice(-10) // 10 digits, no country code, no leading 0
 
       const response = await fetch('https://api.interakt.ai/v1/public/message/', {
         method: 'POST',
@@ -86,7 +75,17 @@ export async function POST(request) {
           'Authorization': `Basic ${process.env.INTERAKT_API_KEY}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(interaktBody),
+        body: JSON.stringify({
+          countryCode: '+91',
+          phoneNumber: phoneForInterakt,
+          callbackData: 'otp_login',
+          type: 'Template',
+          template: {
+            name: process.env.INTERAKT_WHATSAPP_TEMPLATE_NAME || 'JSCI_LOGIN_OTP',
+            languageCode: 'en',
+            bodyValues: [otp],
+          },
+        }),
       })
 
       const result = await response.text()
@@ -98,11 +97,11 @@ export async function POST(request) {
       console.error('Interakt send error:', interaktError)
     }
 
-    // DEV: log OTP to console so it can be found in Vercel logs
+    // DEV: log OTP so it can be found in Vercel logs
     console.log(`OTP for ${formattedPhone}: ${otp} | Interakt: ${interaktStatus}`)
 
     return Response.json(
-      { success: true, message: 'OTP sent to WhatsApp', _debug_interakt: interaktStatus },
+      { success: true, message: 'OTP sent to WhatsApp' },
       { status: 200 }
     )
   } catch (error) {
