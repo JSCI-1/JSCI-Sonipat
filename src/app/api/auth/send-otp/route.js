@@ -84,6 +84,9 @@ export async function POST(request) {
             name: process.env.INTERAKT_WHATSAPP_TEMPLATE_NAME || 'JSCI_LOGIN_OTP',
             languageCode: 'en',
             bodyValues: [otp],
+            buttonValues: {
+              '0': [otp],
+            },
           },
         }),
       })
