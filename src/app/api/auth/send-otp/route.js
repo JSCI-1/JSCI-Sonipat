@@ -1,11 +1,11 @@
 // API route to send OTP via WhatsApp using Interakt
-// Uses Supabase phone auth underneath
 
 import { createClient } from '@supabase/supabase-js'
 
+// Use service role key server-side so RLS doesn't block reads/writes
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  process.env.SUPABASE_SERVICE_ROLE_KEY
 )
 
 export async function POST(request) {
@@ -23,11 +23,12 @@ export async function POST(request) {
   }
 
   try {
-    // Check if user exists in our custom users table
+    // Check if user exists and is active
     const { data: user, error: userError } = await supabase
       .from('users')
       .select('id, name, role')
       .eq('phone', formattedPhone)
+      .eq('is_active', true)
       .maybeSingle()
 
     if (userError || !user) {

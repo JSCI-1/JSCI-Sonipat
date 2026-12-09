@@ -3,9 +3,10 @@
 import { createClient } from '@supabase/supabase-js'
 import crypto from 'crypto'
 
+// Use service role key server-side so RLS doesn't block reads/writes
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  process.env.SUPABASE_SERVICE_ROLE_KEY
 )
 
 export async function POST(request) {
@@ -104,8 +105,6 @@ export async function POST(request) {
       .insert({
         user_id: user.id,
         token,
-        ip_address: request.headers.get('x-forwarded-for') || 'unknown',
-        user_agent: request.headers.get('user-agent') || 'unknown',
         expires_at: expiresAt,
       })
 
