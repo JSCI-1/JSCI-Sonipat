@@ -1,0 +1,20 @@
+<svg viewBox="0 0 500 500" xmlns="http://www.w3.org/2000/svg">
+  <!-- JSCI Jaishil Logo -->
+  <defs>
+    <style>
+      .logo-dark { fill: #2d2d2d; }
+      .logo-teal { fill: #17A697; }
+    </style>
+  </defs>
+  
+  <!-- Outer triangle -->
+  <path d="M 50 450 L 250 50 L 450 450 Z" fill="none" stroke="#2d2d2d" stroke-width="40" stroke-linejoin="round"/>
+  
+  <!-- Inner teal triangle -->
+  <path d="M 150 350 L 250 150 L 350 350 Z" class="logo-teal"/>
+  
+  <!-- Decorative curves -->
+  <path d="M 100 100 Q 150 50 200 100 Q 220 150 200 220" fill="none" stroke="#2d2d2d" stroke-width="35" stroke-linecap="round" stroke-linejoin="round"/>
+  
+  <path d="M 350 120 Q 380 100 400 150 Q 420 200 380 240 Q 340 280 360 330" fill="none" stroke="#2d2d2d" stroke-width="35" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

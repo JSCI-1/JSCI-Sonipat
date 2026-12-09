@@ -54,11 +54,10 @@
   margin: 0 auto;
 }
 
-.logo-placeholder {
-  font-size: 48px;
-  font-weight: bold;
-  color: #1a7659;
-  letter-spacing: 2px;
+.logo-box img {
+  width: 60px;
+  height: 60px;
+  object-fit: contain;
 }
 
 /* ─── Title & Subtitle ────────────────────────────────────────────────────── */

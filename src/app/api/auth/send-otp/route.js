@@ -31,7 +31,7 @@ export async function POST(request) {
 
     if (userError || !user) {
       return Response.json(
-        { message: 'Phone number not registered' },
+        { success: false, message: 'Phone number not registered in system' },
         { status: 403 }
       )
     }
