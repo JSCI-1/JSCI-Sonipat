@@ -1,0 +1,406 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   Login Page Styles — JSCI Sonipat Factory Site
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.login-container {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+  padding: 20px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+}
+
+.login-card {
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+  padding: 40px;
+  max-width: 420px;
+  width: 100%;
+  animation: slideUp 0.5s ease-out;
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ─── Logo Section ────────────────────────────────────────────────────────── */
+
+.logo-section {
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+.logo-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 80px;
+  height: 80px;
+  background: white;
+  border: 2px solid #e0e0e0;
+  border-radius: 8px;
+  margin: 0 auto;
+}
+
+.logo-placeholder {
+  font-size: 48px;
+  font-weight: bold;
+  color: #1a7659;
+  letter-spacing: 2px;
+}
+
+/* ─── Title & Subtitle ────────────────────────────────────────────────────── */
+
+.login-title {
+  font-size: 28px;
+  font-weight: 600;
+  text-align: center;
+  margin: 0 0 8px 0;
+  color: #1a1a1a;
+}
+
+.login-title .hindi {
+  color: #d9534f;
+  font-size: 24px;
+}
+
+.login-subtitle {
+  font-size: 14px;
+  font-weight: 500;
+  text-align: center;
+  color: #666;
+  margin: 0 0 4px 0;
+  letter-spacing: 0.5px;
+}
+
+.location {
+  font-size: 12px;
+  text-align: center;
+  color: #999;
+  margin: 0 0 20px 0;
+  line-height: 1.4;
+}
+
+/* ─── Error Message ───────────────────────────────────────────────────────── */
+
+.error-message {
+  background-color: #fee;
+  border-left: 4px solid #d9534f;
+  color: #c33;
+  padding: 12px;
+  border-radius: 4px;
+  font-size: 13px;
+  margin-bottom: 16px;
+  animation: shake 0.3s ease-in-out;
+}
+
+@keyframes shake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-5px);
+  }
+  75% {
+    transform: translateX(5px);
+  }
+}
+
+/* ─── Form Group ──────────────────────────────────────────────────────────── */
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.form-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: #333;
+  margin-bottom: 6px;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.form-label .hindi {
+  font-size: 11px;
+  color: #666;
+}
+
+/* ─── Phone Input ─────────────────────────────────────────────────────────── */
+
+.phone-input-wrapper {
+  display: flex;
+  align-items: center;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #fafafa;
+}
+
+.country-code {
+  padding: 12px 14px;
+  background: #f5f5f5;
+  border-right: 1px solid #ddd;
+  font-weight: 500;
+  color: #666;
+  min-width: 50px;
+  text-align: center;
+}
+
+.phone-input {
+  flex: 1;
+  border: none;
+  background: transparent;
+  padding: 12px 14px;
+  font-size: 16px;
+  letter-spacing: 1px;
+  outline: none;
+  color: #333;
+}
+
+.phone-input::placeholder {
+  color: #bbb;
+  letter-spacing: 1px;
+}
+
+.phone-input:disabled {
+  background: #f0f0f0;
+  color: #999;
+}
+
+/* ─── OTP Input ───────────────────────────────────────────────────────────── */
+
+.otp-input {
+  width: 100%;
+  padding: 14px;
+  font-size: 24px;
+  letter-spacing: 8px;
+  text-align: center;
+  border: 2px solid #ddd;
+  border-radius: 6px;
+  font-weight: 600;
+  color: #333;
+  background: #fafafa;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.otp-input:focus {
+  border-color: #1a7659;
+  background: white;
+}
+
+.otp-input:disabled {
+  background: #f0f0f0;
+  color: #999;
+}
+
+/* ─── Buttons ─────────────────────────────────────────────────────────────── */
+
+.btn-send-otp,
+.btn-verify {
+  width: 100%;
+  padding: 14px;
+  font-size: 15px;
+  font-weight: 600;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.btn-send-otp {
+  background: linear-gradient(135deg, #25d366 0%, #20ba5a 100%);
+  color: white;
+}
+
+.btn-send-otp:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(37, 211, 102, 0.3);
+}
+
+.btn-send-otp:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.btn-send-otp:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-verify {
+  background: linear-gradient(135deg, #1a7659 0%, #15614d 100%);
+  color: white;
+}
+
+.btn-verify:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(26, 118, 89, 0.3);
+}
+
+.btn-verify:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.btn-verify:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.whatsapp-icon {
+  font-size: 18px;
+}
+
+/* ─── Help Text ───────────────────────────────────────────────────────────── */
+
+.help-text {
+  font-size: 12px;
+  color: #999;
+  text-align: center;
+  margin: 0;
+  line-height: 1.6;
+}
+
+.help-text .hindi {
+  display: block;
+  color: #aaa;
+  font-size: 11px;
+  margin-top: 4px;
+}
+
+/* ─── OTP Actions ─────────────────────────────────────────────────────────── */
+
+.otp-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding-top: 8px;
+}
+
+.timer-text {
+  font-size: 13px;
+  color: #666;
+  margin: 0;
+}
+
+.timer-text strong {
+  color: #1a7659;
+  font-weight: 600;
+}
+
+.otp-expired {
+  color: #d9534f;
+  font-weight: 500;
+}
+
+.btn-change-phone {
+  background: none;
+  border: 1px solid #ddd;
+  color: #1a7659;
+  padding: 8px 16px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-change-phone:hover:not(:disabled) {
+  border-color: #1a7659;
+  background: #f9f9f9;
+}
+
+.btn-change-phone:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ─── Footer ──────────────────────────────────────────────────────────────── */
+
+.login-footer {
+  margin-top: 24px;
+  font-size: 11px;
+  color: #999;
+  text-align: center;
+}
+
+.login-footer p {
+  margin: 0;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Responsive Design
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+@media (max-width: 480px) {
+  .login-card {
+    padding: 24px;
+    border-radius: 8px;
+  }
+
+  .login-title {
+    font-size: 24px;
+  }
+
+  .login-title .hindi {
+    font-size: 20px;
+  }
+
+  .logo-box {
+    width: 70px;
+    height: 70px;
+  }
+
+  .logo-placeholder {
+    font-size: 40px;
+  }
+
+  .btn-send-otp,
+  .btn-verify {
+    padding: 12px;
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 360px) {
+  .login-container {
+    padding: 10px;
+  }
+
+  .login-card {
+    padding: 20px;
+  }
+
+  .login-title {
+    font-size: 22px;
+  }
+
+  .location {
+    font-size: 11px;
+  }
+}
