@@ -125,7 +125,7 @@ export default function LoginPage() {
         {/* Logo Section */}
         <div className="logo-section">
           <div className="logo-box">
-            <img src="/jaishil-logo.jpg" alt="JSCI Jaishil" width={70} height={70} />
+            <img src="/jaishil_logo.jpeg" alt="JSCI Jaishil" width={70} height={70} />
           </div>
         </div>
 
