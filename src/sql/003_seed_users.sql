@@ -19,8 +19,8 @@
 
 INSERT INTO public.users (phone, name, department, designation, role, is_active, is_admin) VALUES
   -- ── ADMIN / TEST USERS (is_admin = TRUE) ──────────────────
-  ('+918005011222', 'Rajesh Pandey',  'PRODUCTION',  'QUALITY CHEMIST',       'chemist', TRUE, TRUE),    -- Ramesh
-  ('+919372835859', 'test_user1',     'PRODUCTION',  'QUALITY CHEMIST',       'chemist', TRUE, TRUE),    -- TEST
+  ('+918005011222', 'Rajesh Pandey',  'PRODUCTION',  'QUALITY CHEMIST',       'admin', TRUE, TRUE),    -- ADMIN
+  ('+919372835859', 'test_user1',     'PRODUCTION',  'QUALITY CHEMIST',       'chemist', TRUE, TRUE),    -- TEST (can be changed)
   ('+919034348588', 'Naveen',         'CHEMISTS',    'QC CHEMIST',            'chemist', TRUE, TRUE),    -- TEST
   ('+919568727782', 'Suraj Rana',     'CHEMISTS',    'CHEMIST',               'chemist', TRUE, TRUE),    -- TEST
 
