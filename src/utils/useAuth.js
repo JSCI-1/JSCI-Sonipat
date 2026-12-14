@@ -20,6 +20,7 @@ export function useAuth() {
       role: localStorage.getItem('user_role'),
       department: localStorage.getItem('user_department'),
       designation: localStorage.getItem('user_designation'),
+      is_admin: localStorage.getItem('user_is_admin') === 'true',  // Parse as boolean
     }
 
     setUser(user)
@@ -33,6 +34,7 @@ export function useAuth() {
     localStorage.removeItem('user_role')
     localStorage.removeItem('user_department')
     localStorage.removeItem('user_designation')
+    localStorage.removeItem('user_is_admin')
     document.cookie = 'auth_token=; path=/; max-age=0'
     router.push('/login')
   }
