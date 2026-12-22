@@ -7,14 +7,16 @@ import SpecTable from './SpecTable.jsx'
 import FormulaCalculator from './FormulaCalculator.jsx'
 import OverallResult from './OverallResult.jsx'
 
+// Real Supabase imports for real-time sync
+import { supabase, supabaseReady, getUserId } from '../../lib/supabaseClient.js'
+import { useRealtimeForm } from '../../hooks/useRealtimeForm.ts'
+
 // Stub imports for state-only operation
-const useUserId = () => 'operator'
+const useUserId = () => getUserId() || 'operator'
 const useDraft = (key, init) => {
   const [state, setState] = useState(init)
   return [state, setState, () => setState(init)]
 }
-const supabase = null
-const supabaseReady = false
 const buildQcEmailPayload = () => ({})
 
 import ConfirmSaveDialog from '../ConfirmSaveDialog.jsx'
@@ -735,13 +737,38 @@ export default function QualityCheck({ user }) {
     sieveCardBagNoByGrade: {},
   })
 
-  // When user logs in mid-session (e.g. tab restore), backfill empty testedBy fields
+  // Auto-save to Supabase - watch all drafts for changes
+  const { saveField } = useRealtimeForm({
+    table: 'quality_control_draft',
+    id: `qc-${uid}-${activeTab}`,
+    debounceMs: 2000, // 2 second debounce for QC (slightly longer than dryer)
+  })
+
+  // Auto-save active tab draft whenever it changes
   useEffect(() => {
-    if (!userName) return
-    setRmDraft(p => ({ ...p, testedBy: p.testedBy || userName }))
-    setIpDraft(p => ({ ...p, testedBy: p.testedBy || userName }))
-    setFgDraft(p => ({ ...p, testedBy: p.testedBy || userName }))
-  }, [userName])  // eslint-disable-line react-hooks/exhaustive-deps
+    if (!supabaseReady || !supabase) return
+    
+    const draftData = {
+      section: activeTab,
+      operator_id: uid,
+      operator_name: userName,
+      log_date: new Date().toISOString().split('T')[0],
+      values: activeTab === 'rm' ? rmDraft : activeTab === 'ip' ? ipDraft : fgDraft,
+    }
+    
+    saveField('draft_data', draftData, {
+      section: activeTab,
+      operator_id: uid,
+      operator_name: userName,
+    })
+  }, [rmDraft, ipDraft, fgDraft, activeTab, uid, userName, supabaseReady, supabase, saveField])  // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      // Cleanup is handled inside useRealtimeForm hook
+    }
+  }, [])
 
   // ── FG per-dryer × per-grade buckets ──
   // FG values, UPL values, and sieve logs are kept independent per
