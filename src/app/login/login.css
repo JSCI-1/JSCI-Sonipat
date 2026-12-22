@@ -291,6 +291,55 @@
   margin-top: 4px;
 }
 
+/* ─── Development OTP Display ─────────────────────────────────────────────── */
+
+.dev-otp-box {
+  background: linear-gradient(135deg, #f8f4ff 0%, #faf8ff 100%);
+  border-left: 4px solid #9333ea;
+  border-radius: 6px;
+  padding: 14px;
+  margin-bottom: 16px;
+  text-align: center;
+}
+
+.dev-otp-box strong {
+  display: block;
+  color: #7c3aed;
+  font-size: 12px;
+  margin-bottom: 10px;
+}
+
+.otp-display {
+  font-family: 'Monaco', 'Courier New', monospace;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: 6px;
+  color: #9333ea;
+  background: white;
+  padding: 12px 10px;
+  border-radius: 4px;
+  border: 2px dashed #d8b4fe;
+  margin: 8px 0;
+  word-break: break-all;
+  user-select: all;
+  cursor: copy;
+}
+
+.dev-info {
+  font-size: 11px;
+  color: #7c3aed;
+  margin: 8px 0 0 0;
+  line-height: 1.4;
+}
+
+.dev-info code {
+  background: #e8f4ff;
+  padding: 2px 6px;
+  border-radius: 2px;
+  font-size: 10px;
+  color: #0066cc;
+}
+
 /* ─── OTP Actions ─────────────────────────────────────────────────────────── */
 
 .otp-actions {

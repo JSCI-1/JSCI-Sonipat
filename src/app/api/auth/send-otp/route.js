@@ -63,50 +63,87 @@ export async function POST(request) {
       )
     }
 
-    // Send OTP via Interakt WhatsApp
-    // Docs: https://www.interakt.shop/resource-center/how-to-send-whatsapp-templates-using-apis-webhooks/
+    // Check if we're in development mode
+    const isDevelopment = process.env.NODE_ENV === 'development'
+
+    // Log OTP to console/terminal
+    console.log('\n' + '='.repeat(60))
+    console.log('📱 OTP GENERATED')
+    console.log('='.repeat(60))
+    console.log(`Phone: ${formattedPhone}`)
+    console.log(`OTP: ${otp}`)
+    console.log(`Expires: 5 minutes`)
+    console.log('='.repeat(60) + '\n')
+
+    // If in development, return OTP to frontend for display
+    // If in production, still try to send via Interakt
     let interaktStatus = 'unknown'
-    try {
-      const phoneForInterakt = normalizedPhone.slice(-10) // 10 digits, no country code, no leading 0
+    
+    if (!isDevelopment) {
+      // Production: Send via Interakt WhatsApp
+      try {
+        const phoneForInterakt = normalizedPhone.slice(-10)
+        const apiKey = process.env.INTERAKT_API_KEY || ''
+        
+        if (apiKey) {
+          const basicAuth = Buffer.from(`${apiKey}:`).toString('base64')
 
-      const response = await fetch('https://api.interakt.ai/v1/public/message/', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Basic ${process.env.INTERAKT_API_KEY}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          countryCode: '+91',
-          phoneNumber: phoneForInterakt,
-          callbackData: 'otp_login',
-          type: 'Template',
-          template: {
-            name: process.env.INTERAKT_WHATSAPP_TEMPLATE_NAME || 'JSCI_LOGIN_OTP',
-            languageCode: 'en',
-            bodyValues: [otp],
-            buttonValues: {
-              '0': [otp],
+          const response = await fetch('https://api.interakt.ai/v1/public/message/', {
+            method: 'POST',
+            headers: {
+              'Authorization': `Basic ${basicAuth}`,
+              'Content-Type': 'application/json',
             },
-          },
-        }),
-      })
+            body: JSON.stringify({
+              countryCode: '+91',
+              phoneNumber: phoneForInterakt,
+              callbackData: 'otp_login',
+              type: 'Template',
+              template: {
+                name: process.env.INTERAKT_WHATSAPP_TEMPLATE_NAME || 'JSCI_LOGIN_OTP',
+                languageCode: 'en',
+                bodyValues: [otp],
+                buttonValues: {
+                  '0': [otp],
+                },
+              },
+            }),
+          })
 
-      const result = await response.text()
-      interaktStatus = `${response.status}: ${result}`
-      console.log('Interakt response:', interaktStatus)
-
-    } catch (interaktError) {
-      interaktStatus = `exception: ${interaktError.message}`
-      console.error('Interakt send error:', interaktError)
+          const responseBody = await response.text()
+          
+          try {
+            const responseJson = JSON.parse(responseBody)
+            const isSuccess = responseJson.result === true
+            interaktStatus = `HTTP ${response.status} | Result: ${isSuccess} | Message: ${responseJson.message || 'N/A'}`
+            
+            if (!isSuccess) {
+              console.error('Interakt API error:', responseJson.message)
+            }
+            console.log('Interakt response:', interaktStatus)
+          } catch (parseError) {
+            interaktStatus = `HTTP ${response.status} | Could not parse response`
+            console.log('Interakt response:', interaktStatus)
+          }
+        }
+      } catch (interaktError) {
+        interaktStatus = `Exception: ${interaktError.message}`
+        console.error('Interakt send error:', interaktError)
+      }
     }
 
-    // DEV: log OTP so it can be found in Vercel logs
-    console.log(`OTP for ${formattedPhone}: ${otp} | Interakt: ${interaktStatus}`)
+    // Response: include OTP in development mode
+    const responseData = {
+      success: true,
+      message: isDevelopment ? `OTP: ${otp} (Development Mode)` : 'OTP sent to WhatsApp',
+    }
 
-    return Response.json(
-      { success: true, message: 'OTP sent to WhatsApp' },
-      { status: 200 }
-    )
+    if (isDevelopment) {
+      responseData.otp = otp
+      responseData.isDevelopment = true
+    }
+
+    return Response.json(responseData, { status: 200 })
   } catch (error) {
     console.error('Send OTP error:', error)
     return Response.json(
