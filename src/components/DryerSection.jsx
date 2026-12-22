@@ -3,6 +3,8 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { computeDryerTotals } from '../utils/dryerTotals.js'
 import { supabase, supabaseReady, getUserId, getCurrentUser } from '../lib/supabaseClient.js'
+import { useRealtimeSync } from '../hooks/useRealtimeSync.ts'
+import { useRealtimeForm } from '../hooks/useRealtimeForm.ts'
 import './DryerSection.css'
 
 // Use simple localStorage-backed state like the original design
@@ -482,6 +484,29 @@ function DryerForm({
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState('')
 
+  // Real-time synchronization
+  const { data: liveUpdates, isSubscribed } = useRealtimeSync({
+    table: 'dryer_hourly_draft',
+    filter: `and(dryer_type.eq.${dryerType},log_date.eq.${form.date})`,
+    onUpdate: (updatedRow) => {
+      // Show indicator that another user updated data
+      console.log('Live update from another user:', updatedRow)
+    },
+  })
+
+  const { saveField, saveForm, isSaving: isAutoSaving, cleanup } = useRealtimeForm({
+    table: 'dryer_hourly_draft',
+    id: `${dryerType}-${form.date}`,
+    debounceMs: 1500,
+  })
+
+  // Cleanup on unmount: clear any pending debounced saves
+  useEffect(() => {
+    return () => {
+      cleanup()
+    }
+  }, [cleanup])
+
   // null = not checked yet, false = no log exists, object = already saved
   // { operator, created_at }. Checked every time form.date changes.
   const [logAlreadySaved, setLogAlreadySaved] = useState(null)
@@ -690,6 +715,14 @@ function DryerForm({
       if (iso === undefined) delete nextTs[k]; else nextTs[k] = iso
       return { ...p, [k]: v, __ts: nextTs }
     })
+    
+    // Auto-save bottom-form field to Supabase with debounce
+    saveField(k, v, {
+      log_date: form.date,
+      dryer_type: dryerType,
+      operator_id: useUserId(),
+      operator_name: userName,
+    })
   }
 
   // Production breakdown input: `field` is 'bags' or 'qty' for part `key`.
@@ -803,6 +836,34 @@ function DryerForm({
       return { ...p, rows: nextRows }
     })
     
+    // Auto-save this field to Supabase with debounce (1500ms)
+    const hour = TIME_SLOTS[i]
+    const rowId = `${dryerType}-${form.date}-${hour}`
+    const rowData = safeForm.rows[i] || {}
+    
+    // Build the JSONB values object for this hour
+    const updateData = {
+      hour,
+      shift: shiftForHour(hour),
+      log_date: form.date,
+      dryer_type: dryerType,
+      operator_id: useUserId(),
+      operator_name: userName,
+      values: {
+        ...rowData,
+        [field]: val,
+      },
+    }
+    
+    saveField(field, val, {
+      hour,
+      shift: shiftForHour(hour),
+      log_date: form.date,
+      dryer_type: dryerType,
+      operator_id: useUserId(),
+      operator_name: userName,
+    })
+    
     // Note: Range warning logic removed to fix React rendering error
     // The form still functions correctly without real-time warnings
     // This can be re-added in a future refactor with proper effect-based warning updates
@@ -830,6 +891,21 @@ function DryerForm({
         return { ...r, maintenance: m, saved: false }
       }),
     }))
+    
+    // Auto-save maintenance change to Supabase
+    const hour = TIME_SLOTS[i]
+    const rowData = safeForm.rows[i] || {}
+    const updatedMaintenance = { ...(rowData.maintenance || { shifter_screen: '', atomizer_water: '' }) }
+    updatedMaintenance[optKey] = updatedMaintenance[optKey] ? '' : new Date().toISOString()
+    
+    saveField('maintenance', updatedMaintenance, {
+      hour,
+      shift: shiftForHour(hour),
+      log_date: form.date,
+      dryer_type: dryerType,
+      operator_id: useUserId(),
+      operator_name: userName,
+    })
   }
 
 
