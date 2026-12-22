@@ -64,8 +64,7 @@ export async function POST(request) {
     }
 
     // Check if we're in development mode
-    // Temporarily show OTP on page while we debug Interakt API issues
-    const isDevelopment = true
+    const isDevelopment = process.env.NODE_ENV === 'development'
 
     // Log OTP to console/terminal
     console.log('\n' + '='.repeat(60))
