@@ -81,7 +81,7 @@ export function useRealtimeSync({
             }
           }
         )
-        .subscribe((status) => {
+        .subscribe((status: string) => {
           setIsSubscribed(status === 'SUBSCRIBED')
         })
 

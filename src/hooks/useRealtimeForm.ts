@@ -15,7 +15,7 @@ export function useRealtimeForm({
   debounceMs = 1000,
 }: UseRealtimeFormOptions) {
   const supabase = createClient()
-  const debounceTimer = useRef<NodeJS.Timeout>()
+  const debounceTimer = useRef<NodeJS.Timeout | null>(null)
   const [isSaving, setIsSaving] = useState(false)
   const [saveError, setSaveError] = useState<Error | null>(null)
 
