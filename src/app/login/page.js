@@ -12,8 +12,6 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [timer, setTimer] = useState(0)
-  const [displayOtp, setDisplayOtp] = useState('') // OTP to display in dev mode
-  const [isDev, setIsDev] = useState(false) // Track if in dev mode
 
   // Auto-decrement OTP timer
   useEffect(() => {
@@ -32,7 +30,6 @@ export default function LoginPage() {
   const handleSendOtp = async (e) => {
     e.preventDefault()
     setError('')
-    setDisplayOtp('')
 
     const digits = phone.replace(/\D/g, '')
     if (!validatePhone(phone)) {
@@ -51,12 +48,6 @@ export default function LoginPage() {
       const data = await response.json()
       if (!response.ok) {
         throw new Error(data.message || 'Failed to send OTP')
-      }
-
-      // If in development mode, capture and display OTP
-      if (data.isDevelopment && data.otp) {
-        setDisplayOtp(data.otp)
-        setIsDev(true)
       }
 
       setStep('otp')
@@ -219,14 +210,6 @@ export default function LoginPage() {
               />
             </div>
 
-            {displayOtp && isDev && (
-              <div className="dev-otp-box">
-                <strong>🔑 Development Mode - Your OTP:</strong>
-                <div className="otp-display">{displayOtp}</div>
-                <p className="dev-info">This OTP is also logged to the terminal where you ran <code>npm run dev</code></p>
-              </div>
-            )}
-
             <button
               type="submit"
               disabled={loading || otp.length !== 6}
@@ -252,7 +235,6 @@ export default function LoginPage() {
                   setOtp('')
                   setPhone('')
                   setTimer(0)
-                  setDisplayOtp('')
                 }}
                 disabled={loading}
                 className="btn-change-phone"

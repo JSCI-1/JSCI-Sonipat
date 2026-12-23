@@ -11,7 +11,7 @@ const supabase = createClient(
 export async function POST(request) {
   const { phone } = await request.json()
 
-  // Normalize phone format
+  // Normalize: strip all non-digits, keep last 10
   const normalizedPhone = phone.replace(/\D/g, '')
   const formattedPhone = `+91${normalizedPhone.slice(-10)}`
 
@@ -56,94 +56,132 @@ export async function POST(request) {
       )
 
     if (otpError) {
-      console.error('OTP storage error:', otpError)
+      console.error('[OTP] Storage error:', otpError.message)
       return Response.json(
         { success: false, message: 'Failed to process request' },
         { status: 500 }
       )
     }
 
-    // Check if we're in development mode
-    // Temporarily show OTP on page while debugging Interakt issue
-    const isDevelopment = true
+    // Mask phone for safe logging: +91XXXXXX1234 → +91******1234
+    const maskedPhone = formattedPhone.replace(/(\+91)(\d{6})(\d{4})$/, '$1******$3')
+    console.log(`[OTP] Generated for ${maskedPhone}`)
 
-    // Log OTP to console/terminal
-    console.log('\n' + '='.repeat(60))
-    console.log('📱 OTP GENERATED')
-    console.log('='.repeat(60))
-    console.log(`Phone: ${formattedPhone}`)
-    console.log(`OTP: ${otp}`)
-    console.log(`Expires: 5 minutes`)
-    console.log('='.repeat(60) + '\n')
+    // --- Send via Interakt WhatsApp API ---
+    const apiKey = process.env.INTERAKT_API_KEY
+    const templateName = process.env.INTERAKT_WHATSAPP_TEMPLATE_NAME
 
-    // If in development, return OTP to frontend for display
-    // If in production, still try to send via Interakt
-    let interaktStatus = 'unknown'
-    
-    if (!isDevelopment) {
-      // Production: Send via Interakt WhatsApp
-      try {
-        const phoneForInterakt = normalizedPhone.slice(-10)
-        const apiKey = process.env.INTERAKT_API_KEY || ''
-        
-        if (apiKey) {
-          const basicAuth = Buffer.from(`${apiKey}:`).toString('base64')
+    if (!apiKey) {
+      console.error('[OTP] INTERAKT_API_KEY is not set')
+      return Response.json(
+        { success: false, message: 'WhatsApp service not configured' },
+        { status: 500 }
+      )
+    }
 
-          const response = await fetch('https://api.interakt.ai/v1/public/message/', {
-            method: 'POST',
-            headers: {
-              'Authorization': `Basic ${basicAuth}`,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              countryCode: '+91',
-              phoneNumber: phoneForInterakt,
-              callbackData: 'otp_login',
-              type: 'Template',
-              template: {
-                name: process.env.INTERAKT_WHATSAPP_TEMPLATE_NAME || 'JSCI_LOGIN_OTP',
-                languageCode: 'en',
-                bodyValues: [otp],
-              },
-            }),
-          })
+    if (!templateName) {
+      console.error('[OTP] INTERAKT_WHATSAPP_TEMPLATE_NAME is not set')
+      return Response.json(
+        { success: false, message: 'WhatsApp template not configured' },
+        { status: 500 }
+      )
+    }
 
-          const responseBody = await response.text()
-          
-          try {
-            const responseJson = JSON.parse(responseBody)
-            const isSuccess = responseJson.result === true
-            interaktStatus = `HTTP ${response.status} | Result: ${isSuccess} | Message: ${responseJson.message || 'N/A'}`
-            
-            if (!isSuccess) {
-              console.error('Interakt API error:', responseJson.message)
-            }
-            console.log('Interakt response:', interaktStatus)
-          } catch (parseError) {
-            interaktStatus = `HTTP ${response.status} | Could not parse response`
-            console.log('Interakt response:', interaktStatus)
-          }
-        }
-      } catch (interaktError) {
-        interaktStatus = `Exception: ${interaktError.message}`
-        console.error('Interakt send error:', interaktError)
+    // The API key from the Interakt dashboard is already in the correct
+    // Base64 format for HTTP Basic Auth. It must be used directly in the
+    // Authorization header — do NOT re-encode it.
+    // (Re-encoding produces a double-encoded value that the Interakt server
+    //  will reject with an authentication error.)
+    const phoneNumber = normalizedPhone.slice(-10) // 10-digit, no country code, no leading zero
+
+    const requestPayload = {
+      countryCode: '+91',
+      phoneNumber,
+      callbackData: 'otp_login',
+      type: 'Template',
+      template: {
+        name: templateName,
+        languageCode: 'en',
+        bodyValues: [otp],
+        // Template has a copy-code button at index 0 that also requires the OTP value
+        buttonValues: { '0': [otp] },
+      },
+    }
+
+    let interaktResponse
+    let responseBody
+    let messageId = null
+
+    try {
+      interaktResponse = await fetch('https://api.interakt.ai/v1/public/message/', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Basic ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(requestPayload),
+      })
+
+      responseBody = await interaktResponse.text()
+    } catch (networkError) {
+      console.error('[OTP] Network error calling Interakt:', networkError.message)
+      return Response.json(
+        { success: false, message: 'WhatsApp service unreachable. Please try again.' },
+        { status: 503 }
+      )
+    }
+
+    // Parse the Interakt response
+    let parsedResponse
+    try {
+      parsedResponse = JSON.parse(responseBody)
+    } catch {
+      console.error(`[OTP] Interakt returned non-JSON (HTTP ${interaktResponse.status}):`, responseBody.slice(0, 200))
+      return Response.json(
+        { success: false, message: 'WhatsApp service returned unexpected response. Please try again.' },
+        { status: 502 }
+      )
+    }
+
+    const httpStatus = interaktResponse.status
+    const apiResult = parsedResponse.result    // true | false
+    const apiMessage = parsedResponse.message  // human-readable status
+    messageId = parsedResponse.id || null
+
+    // Log the full Interakt outcome (no OTP, no API key)
+    console.log(`[OTP] Interakt response — HTTP ${httpStatus} | result: ${apiResult} | message: ${apiMessage} | id: ${messageId} | recipient: ${maskedPhone}`)
+
+    if (!interaktResponse.ok || apiResult !== true) {
+      // Surface the Interakt error message to aid debugging
+      console.error(`[OTP] Interakt rejected the request — HTTP ${httpStatus} | message: ${apiMessage}`)
+
+      // Map common Interakt / HTTP errors to user-friendly messages
+      let userMessage = 'Failed to send OTP via WhatsApp. Please try again.'
+      if (httpStatus === 401 || httpStatus === 403) {
+        userMessage = 'WhatsApp authentication failed. Please contact support.'
+      } else if (httpStatus === 429) {
+        userMessage = 'Too many requests. Please wait a moment and try again.'
+      } else if (apiMessage) {
+        // Pass through Interakt's own error message so it appears in server logs
+        userMessage = `WhatsApp delivery failed: ${apiMessage}`
       }
+
+      return Response.json(
+        { success: false, message: userMessage },
+        { status: 502 }
+      )
     }
 
-    // Response: include OTP in development mode
-    const responseData = {
-      success: true,
-      message: isDevelopment ? `OTP: ${otp} (Development Mode)` : 'OTP sent to WhatsApp',
-    }
+    // Interakt accepted the message
+    console.log(`[OTP] WhatsApp message accepted by Interakt | messageId: ${messageId} | recipient: ${maskedPhone}`)
 
-    if (isDevelopment) {
-      responseData.otp = otp
-      responseData.isDevelopment = true
-    }
+    return Response.json(
+      { success: true, message: 'OTP sent to WhatsApp' },
+      { status: 200 }
+    )
 
-    return Response.json(responseData, { status: 200 })
   } catch (error) {
-    console.error('Send OTP error:', error)
+    console.error('[OTP] Unexpected send-otp error:', error)
     return Response.json(
       { success: false, message: 'Server error. Please try again.' },
       { status: 500 }
