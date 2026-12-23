@@ -1,21 +1,11 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 
-// Stub imports for state-only operation
-const supabase = null
-const supabaseReady = false
-const useUserId = () => 'operator'
-const useDraft = (key, init) => {
-  const [state, setState] = useState(init)
-  return [state, setState, () => setState(init)]
-}
-const useSharedDraft = () => ({ 
-  data: null,
-  syncNow: () => {},
-  clear: () => {},
-})
-const deleteSharedDraft = () => {}
-const fetchLatestSaved = () => null
-const isAdminUser = () => false
+// Real Supabase imports
+import { supabase, supabaseReady } from '../supabaseClient.js'
+import { getUserId } from '../lib/supabaseClient.js'
+const useUserId = () => getUserId() || 'operator'
+import { useDraft } from '../hooks/useDraft.js'
+import { useSharedDraft, deleteSharedDraft, fetchLatestSaved, isAdminUser } from '../utils/useSharedDraft.js'
 
 import SharedStatus from './SharedStatus.jsx'
 import ConfirmSaveDialog from './ConfirmSaveDialog.jsx'
@@ -68,6 +58,9 @@ function todayISO() {
 
 let uidCounter = 0
 function uid() {
+  // Always use an incrementing counter — deterministic and SSR-safe.
+  // The counter is module-scoped but each server request gets its own module
+  // instance, so IDs start from 1 on both server and client for the same render.
   return String(++uidCounter)
 }
 

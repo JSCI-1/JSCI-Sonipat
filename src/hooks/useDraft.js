@@ -14,17 +14,19 @@ const DEBOUNCE_DELAY = 600 // milliseconds
  */
 export const useDraft = (key, initialValue) => {
   const [state, setState] = useState(() => {
+    // Resolve factory initial values
+    const init = typeof initialValue === 'function' ? initialValue() : initialValue
     // Try to restore from localStorage first (only on client side)
     if (typeof window !== 'undefined') {
       try {
         const stored = localStorage.getItem(key)
-        return stored ? JSON.parse(stored) : initialValue
+        return stored ? JSON.parse(stored) : init
       } catch (err) {
         console.error(`Error restoring draft ${key}:`, err)
-        return initialValue
+        return init
       }
     }
-    return initialValue
+    return init
   })
 
   // Debounced save to localStorage

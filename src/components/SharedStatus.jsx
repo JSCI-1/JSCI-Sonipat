@@ -1,4 +1,6 @@
-import React from 'react'
+'use client'
+
+import React, { useState, useEffect } from 'react'
 import { isAdminUser } from '../utils/useSharedDraft.js'
 
 /**
@@ -11,6 +13,15 @@ import { isAdminUser } from '../utils/useSharedDraft.js'
  *   syncInfo  { at: Date|null, error: string } from useSharedDraft()
  */
 export default function SharedStatus({ date, syncInfo }) {
+  // Suppress the first render on the server entirely so SSR and the initial
+  // client paint always agree (empty). The real content appears after mount,
+  // which avoids the hydration mismatch caused by isAdminUser() reading
+  // localStorage (unavailable on the server) and syncInfo differing between
+  // the server snapshot and the live client state.
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => { setMounted(true) }, [])
+  if (!mounted) return null
+
   const info = syncInfo || { at: null, error: '' }
   const isAdmin = isAdminUser()
   let content
@@ -22,7 +33,6 @@ export default function SharedStatus({ date, syncInfo }) {
       </span>
     )
   } else if (isAdmin) {
-    // Admins are view-only — never write to the shared draft, so no sync error can occur.
     content = (
       <span style={{ color: '#667085' }}>
         👁 View only — admins can see but not share entries

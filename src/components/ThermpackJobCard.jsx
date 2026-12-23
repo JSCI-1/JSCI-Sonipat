@@ -1,13 +1,10 @@
 import React, { useState, useMemo } from 'react'
 
-// Stub imports for state-only operation
-const supabase = null
-const supabaseReady = false
-const useUserId = () => 'operator'
-const useDraft = (key, init) => {
-  const [state, setState] = useState(init)
-  return [state, setState, () => setState(init)]
-}
+// Real Supabase imports
+import { supabase, supabaseReady } from '../supabaseClient.js'
+import { getUserId } from '../lib/supabaseClient.js'
+const useUserId = () => getUserId() || 'operator'
+import { useDraft } from '../hooks/useDraft.js'
 
 import './ThermpackJobCard.css'
 

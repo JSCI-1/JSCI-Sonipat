@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useCallback, Fragment } from 'react'
 
-// Stub Supabase
-const supabase = null
-const supabaseReady = false
+// Real Supabase client for fetching shared records
+import { supabase, supabaseReady } from '../../lib/supabaseClient.js'
 
 import {
   RAW_MATERIALS, IN_PROCESS_PINNED, IN_PROCESS, FINISHED_GOODS,
@@ -1282,6 +1281,26 @@ export default function MyRecords({ user }) {
   }, [])
 
   useEffect(() => { fetchRecords() }, [fetchRecords])
+
+  // Subscribe to quality_control_records so the list refreshes automatically
+  // when any operator saves a new record — no manual refresh needed.
+  useEffect(() => {
+    if (!supabaseReady || !supabase) return
+    const channel = supabase
+      .channel('qcr_myrecords_realtime')
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'quality_control_records',
+      }, () => {
+        // A new record was saved by any operator — refetch the full list.
+        fetchRecords()
+      })
+      .subscribe()
+    return () => {
+      try { supabase.removeChannel(channel) } catch {}
+    }
+  }, [fetchRecords])
 
   const filtered = records.filter(r => {
     if (filter !== 'all' && ['rm','ip','fg'].includes(filter) && r.tab !== filter) return false

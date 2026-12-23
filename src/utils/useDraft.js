@@ -76,7 +76,7 @@ export function useDraft(key, initialValue) {
   const initRef = useRef(initialValue)
 
   const [state, setState] = useState(() => {
-    const saved = readDraft(key)
+    const saved = typeof window !== 'undefined' ? readDraft(key) : undefined
     if (saved !== undefined) return saved
     return resolve(initRef.current)
   })

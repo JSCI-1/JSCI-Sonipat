@@ -9,7 +9,6 @@ import OverallResult from './OverallResult.jsx'
 
 // Real Supabase imports for real-time sync
 import { supabase, supabaseReady, getUserId } from '../../lib/supabaseClient.js'
-import { useRealtimeForm } from '../../hooks/useRealtimeForm.ts'
 
 // Stub imports for state-only operation
 const useUserId = () => getUserId() || 'operator'
@@ -736,39 +735,6 @@ export default function QualityCheck({ user }) {
     sieveCardSampleTimeByGrade: {},
     sieveCardBagNoByGrade: {},
   })
-
-  // Auto-save to Supabase - watch all drafts for changes
-  const { saveField } = useRealtimeForm({
-    table: 'quality_control_draft',
-    id: `qc-${uid}-${activeTab}`,
-    debounceMs: 2000, // 2 second debounce for QC (slightly longer than dryer)
-  })
-
-  // Auto-save active tab draft whenever it changes
-  useEffect(() => {
-    if (!supabaseReady || !supabase) return
-    
-    const draftData = {
-      section: activeTab,
-      operator_id: uid,
-      operator_name: userName,
-      log_date: new Date().toISOString().split('T')[0],
-      values: activeTab === 'rm' ? rmDraft : activeTab === 'ip' ? ipDraft : fgDraft,
-    }
-    
-    saveField('draft_data', draftData, {
-      section: activeTab,
-      operator_id: uid,
-      operator_name: userName,
-    })
-  }, [rmDraft, ipDraft, fgDraft, activeTab, uid, userName, supabaseReady, supabase, saveField])  // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Cleanup on unmount
-  useEffect(() => {
-    return () => {
-      // Cleanup is handled inside useRealtimeForm hook
-    }
-  }, [])
 
   // ── FG per-dryer × per-grade buckets ──
   // FG values, UPL values, and sieve logs are kept independent per
@@ -1870,6 +1836,541 @@ export default function QualityCheck({ user }) {
     handleReset()
   }, [fgFinalizePending, finalizeFgSharedDraft, showSavedToast])  // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ═══════════════════════════════════════════════════════════════════════════
+  // RM / IP SHARED DRAFT — cross-operator, server-backed
+  // ---------------------------------------------------------------------------
+  // Lets multiple QC operators collaborate on the SAME Raw Materials or
+  // In-Process batch on the same date. The mechanism is a simplified version of
+  // the existing FG shared-draft system (fg_shared_draft / saveFgSharedDraft).
+  //
+  // Table: rm_ip_shared_draft (see 006_rm_ip_shared_draft.sql)
+  // Key:   (tab, log_date, batch_no, material)
+  //          • tab      = 'rm' | 'ip'
+  //          • material = RM material id; '' for IP
+  //          • batch_no = '' when not yet entered
+  //
+  // Flow:
+  //   1. Operator changes rmDraft / ipDraft → 900ms debounce → upsert row
+  //   2. Other operators get the change via Supabase Realtime subscription
+  //      (immediate) or the 15s poll (fallback)
+  //   3. Remote payload is merged INTO local without clobbering newer local
+  //      edits (same additive merge as FG)
+  //   4. On Save → quality_control_records → finalized = true → others see
+  //      the "already submitted" state and cannot overwrite
+  //
+  // Strictly ADDITIVE:
+  //   • Never writes quality_control_records directly (Save path is unchanged)
+  //   • No Google-Sheets outbox trigger on rm_ip_shared_draft
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  // ── State & refs (declared before effects that close over them) ──
+  const [rmIpSharedStatus, setRmIpSharedStatus]       = useState('')  // '' | 'saving' | 'saved' | 'error'
+  const [rmIpFinalizedByOther, setRmIpFinalizedByOther] = useState('')  // identity key when locked
+
+  const rmIpSharedRevRef      = useRef(null)   // last seen revision for the current identity
+  const rmIpSharedKeyRef      = useRef('')     // identity key this browser is bound to
+  const rmIpSharedReadyRef    = useRef(false)  // skip-first-autosave guard
+  const rmIpSharedPushedSig   = useRef('')     // last successfully pushed payload signature
+  const rmIpSharedSaveTimer   = useRef(null)   // debounce handle
+  const rmIpRealtimeChannel   = useRef(null)   // active Realtime channel (cleaned up on identity change)
+
+  // Build a stable string key for the current RM/IP identity.
+  // Returns '' when the identity is not yet complete enough to share.
+  const rmIpSharedIdentityKey = useCallback((tab_, draft_) => {
+    const d = draft_ || (tab_ === 'rm' ? rmDraft : ipDraft)
+    const log_date = d.date
+    if (!log_date) return ''
+    const batch_no = d.batchNo || ''
+    const material = tab_ === 'rm' ? (d.selected || '') : ''
+    return [tab_, log_date, batch_no, material].join('|')
+  }, [rmDraft, ipDraft])
+
+  // The sharable payload for the current RM/IP tab (full draft state).
+  const rmIpSharedPayload = useCallback((tab_) => {
+    return tab_ === 'rm' ? { ...rmDraft } : { ...ipDraft }
+  }, [rmDraft, ipDraft])
+
+  // Deep-merge a remote RM/IP payload into local without destroying newer local
+  // work. Scalar fields: prefer non-empty; if both non-empty and different keep
+  // local (conflict — user resolves by looking at their screen). Plain objects:
+  // merge key-by-key. Arrays: prefer the longer one (reading logs in IP mill
+  // rows are arrays but we prefer local unless remote is longer / non-empty).
+  const mergeRmIpPayload = useCallback((local, remote) => {
+    if (!remote || typeof remote !== 'object') return local || {}
+    if (!local  || typeof local  !== 'object') return remote
+
+    const isEmpty = v => v === undefined || v === null || v === ''
+    const isObj   = v => v && typeof v === 'object' && !Array.isArray(v)
+
+    const walk = (lv, rv) => {
+      if (rv === undefined) return lv
+      if (lv === undefined) return rv
+      if (Array.isArray(lv) || Array.isArray(rv)) {
+        const la = Array.isArray(lv) ? lv : []
+        const ra = Array.isArray(rv) ? rv : []
+        // For IP mill rows (array of objects), merge by mill name so entries from
+        // different operators are preserved and entries filled by one operator
+        // appear for the other without overwriting.
+        if (la.length && la[0] && typeof la[0] === 'object' && la[0].mill) {
+          const byMill = {}
+          la.forEach(r => { if (r.mill) byMill[r.mill] = { ...r } })
+          ra.forEach(r => {
+            if (!r.mill) return
+            const existing = byMill[r.mill]
+            if (!existing) { byMill[r.mill] = { ...r }; return }
+            // Merge each cell: prefer non-empty value
+            const merged = { ...existing }
+            Object.keys(r).forEach(k => {
+              if (isEmpty(merged[k]) && !isEmpty(r[k])) merged[k] = r[k]
+            })
+            byMill[r.mill] = merged
+          })
+          // Preserve original order from local (or remote if local is empty)
+          const baseOrder = la.length ? la.map(r => r.mill) : ra.map(r => r.mill)
+          const extraMills = Object.keys(byMill).filter(m => !baseOrder.includes(m))
+          return [...baseOrder, ...extraMills].map(m => byMill[m]).filter(Boolean)
+        }
+        // For other arrays: prefer the non-empty one; local wins ties.
+        return la.length ? la : ra
+      }
+      if (isObj(lv) || isObj(rv)) {
+        const lo = isObj(lv) ? lv : {}
+        const ro = isObj(rv) ? rv : {}
+        const out = { ...lo }
+        new Set([...Object.keys(lo), ...Object.keys(ro)]).forEach(k => {
+          out[k] = walk(lo[k], ro[k])
+        })
+        return out
+      }
+      // Scalars: take non-empty; local wins when both filled (operator sees their own work).
+      if (lv === rv)   return lv
+      if (isEmpty(lv)) return rv
+      return lv  // both non-empty → keep local
+    }
+
+    return walk(local, remote)
+  }, [])
+
+  // Core writer: version-checked upsert of the current RM/IP draft.
+  // Returns 'saved' | 'skipped' | 'error'.
+  const saveRmIpSharedDraft = useCallback(async (tab_) => {
+    if (!supabaseReady || !supabase) return 'skipped'
+    const draft_ = tab_ === 'rm' ? rmDraft : ipDraft
+    const log_date = draft_.date
+    if (!log_date) return 'skipped'
+
+    const batch_no = draft_.batchNo || ''
+    const material = tab_ === 'rm' ? (draft_.selected || '') : ''
+    const key = [tab_, log_date, batch_no, material].join('|')
+
+    const payload = rmIpSharedPayload(tab_)
+    const sig = JSON.stringify(payload)
+    if (sig === rmIpSharedPushedSig.current) return 'skipped'
+
+    const who    = userName || ''
+    const nowIso = new Date().toISOString()
+    const baseRev = rmIpSharedRevRef.current
+
+    try {
+      if (baseRev === null || baseRev === undefined) {
+        // No known server row yet → INSERT at revision 0.
+        const { data, error } = await supabase
+          .from('rm_ip_shared_draft')
+          .insert({
+            tab: tab_, log_date, batch_no, material,
+            payload, revision: 0, finalized: false,
+            created_by: who, updated_by: who,
+            updated_at: nowIso, last_saved_at: nowIso,
+          })
+          .select('revision')
+          .single()
+
+        if (error) {
+          // Likely a concurrent insert (unique violation). Poll will pull it next.
+          return 'skipped'
+        }
+        if (rmIpSharedKeyRef.current === key) {
+          rmIpSharedRevRef.current = data.revision
+          rmIpSharedPushedSig.current = sig
+        }
+        return 'saved'
+      }
+
+      // Version-checked UPDATE: only applies when revision still matches.
+      const { data, error } = await supabase
+        .from('rm_ip_shared_draft')
+        .update({
+          payload, revision: baseRev + 1, updated_by: who,
+          updated_at: nowIso, last_saved_at: nowIso,
+        })
+        .eq('tab', tab_).eq('log_date', log_date)
+        .eq('batch_no', batch_no).eq('material', material)
+        .eq('revision', baseRev)
+        .is('finalized', false)
+        .select('revision')
+        .maybeSingle()
+
+      if (error) return 'error'
+      if (!data) {
+        // Stale revision or finalized. Re-pull and merge on next poll.
+        const { data: fresh } = await supabase
+          .from('rm_ip_shared_draft')
+          .select('payload, revision, finalized')
+          .eq('tab', tab_).eq('log_date', log_date)
+          .eq('batch_no', batch_no).eq('material', material)
+          .maybeSingle()
+        if (fresh && rmIpSharedKeyRef.current === key) {
+          rmIpSharedRevRef.current = fresh.revision
+          if (fresh.finalized) {
+            setRmIpFinalizedByOther(key)
+            return 'finalized'
+          }
+          if (tab_ === 'rm') {
+            setRmDraft(prev => mergeRmIpPayload(prev, fresh.payload || {}))
+          } else {
+            setIpDraft(prev => mergeRmIpPayload(prev, fresh.payload || {}))
+          }
+        }
+        return 'conflict'
+      }
+
+      if (rmIpSharedKeyRef.current === key) {
+        rmIpSharedRevRef.current = data.revision
+        rmIpSharedPushedSig.current = sig
+      }
+      return 'saved'
+    } catch {
+      return 'error'
+    }
+  }, [rmDraft, ipDraft, rmIpSharedPayload, mergeRmIpPayload, userName, setRmDraft, setIpDraft])
+
+  // Finalize the RM/IP shared draft after Save succeeds (idempotent).
+  const finalizeRmIpSharedDraft = useCallback(async (tab_, draft_) => {
+    if (!supabaseReady || !supabase) return false
+    const log_date = draft_.date
+    if (!log_date) return true  // nothing to finalize
+    const batch_no = draft_.batchNo || ''
+    const material = tab_ === 'rm' ? (draft_.selected || '') : ''
+    try {
+      const { error } = await supabase
+        .from('rm_ip_shared_draft')
+        .update({ finalized: true, updated_at: new Date().toISOString() })
+        .eq('tab', tab_).eq('log_date', log_date)
+        .eq('batch_no', batch_no).eq('material', material)
+      return !error
+    } catch {
+      return false
+    }
+  }, [])
+
+  // Load + poll the shared draft for the current RM/IP identity.
+  // Also sets up a Supabase Realtime subscription for immediate updates.
+  useEffect(() => {
+    if (activeTab !== 'rm' && activeTab !== 'ip') return
+    if (!supabaseReady || !supabase) return
+
+    const tab_   = activeTab
+    const draft_ = tab_ === 'rm' ? rmDraft : ipDraft
+    const log_date = draft_.date
+    if (!log_date) return
+
+    const batch_no = draft_.batchNo || ''
+    const material = tab_ === 'rm' ? (draft_.selected || '') : ''
+    const key = [tab_, log_date, batch_no, material].join('|')
+
+    // Rebind when identity changes
+    if (rmIpSharedKeyRef.current !== key) {
+      rmIpSharedKeyRef.current   = key
+      rmIpSharedRevRef.current   = null
+      rmIpSharedReadyRef.current = false
+      rmIpSharedPushedSig.current = ''
+      setRmIpFinalizedByOther('')
+
+      // Tear down old Realtime channel before creating a new one
+      if (rmIpRealtimeChannel.current) {
+        try { supabase.removeChannel(rmIpRealtimeChannel.current) } catch {}
+        rmIpRealtimeChannel.current = null
+      }
+
+      // Set up Realtime subscription for this identity
+      const channel = supabase
+        .channel(`rm_ip_shared_draft_${key}_${Date.now()}`)
+        .on('postgres_changes', {
+          event: '*',
+          schema: 'public',
+          table: 'rm_ip_shared_draft',
+          filter: `tab=eq.${tab_}`,
+        }, (payload) => {
+          const row = payload.new || {}
+          // Only react to changes matching our identity
+          if (row.tab !== tab_ || row.log_date !== log_date ||
+              row.batch_no !== batch_no || row.material !== material) return
+          if (row.finalized) {
+            setRmIpFinalizedByOther(key)
+            return
+          }
+          // Ignore our own echoed writes (payload matches what we just pushed)
+          const incomingSig = JSON.stringify(row.payload || {})
+          if (incomingSig === rmIpSharedPushedSig.current) return
+
+          rmIpSharedRevRef.current = row.revision
+          if (tab_ === 'rm') {
+            setRmDraft(prev => mergeRmIpPayload(prev, row.payload || {}))
+          } else {
+            setIpDraft(prev => mergeRmIpPayload(prev, row.payload || {}))
+          }
+        })
+        .subscribe()
+      rmIpRealtimeChannel.current = channel
+    }
+
+    let cancelled = false
+
+    // Initial fetch + 15s poll fallback
+    const pull = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('rm_ip_shared_draft')
+          .select('payload, revision, finalized')
+          .eq('tab', tab_).eq('log_date', log_date)
+          .eq('batch_no', batch_no).eq('material', material)
+          .maybeSingle()
+
+        if (cancelled || error || !data) return
+
+        if (data.finalized) {
+          rmIpSharedRevRef.current = data.revision
+          setRmIpFinalizedByOther(key)
+          return
+        }
+
+        rmIpSharedRevRef.current = data.revision
+
+        // Merge remote payload into local (additive — never clobbers newer local)
+        if (tab_ === 'rm') {
+          setRmDraft(prev => mergeRmIpPayload(prev, data.payload || {}))
+        } else {
+          setIpDraft(prev => mergeRmIpPayload(prev, data.payload || {}))
+        }
+      } catch {
+        // transient network error — ignore; next tick retries
+      }
+    }
+
+    pull()
+    const intervalId = setInterval(pull, 15000)
+    const onVisible  = () => { if (document.visibilityState === 'visible') pull() }
+    document.addEventListener('visibilitychange', onVisible)
+
+    return () => {
+      cancelled = true
+      clearInterval(intervalId)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  // Depend on the string key (not the draft objects) so the subscription is
+  // set up once per identity, not torn down on every keystroke.
+  }, [activeTab, rmIpSharedIdentityKey(activeTab, activeTab === 'rm' ? rmDraft : ipDraft)])  // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Cleanup Realtime channel on unmount
+  useEffect(() => {
+    return () => {
+      if (rmIpRealtimeChannel.current) {
+        try { supabase && supabase.removeChannel(rmIpRealtimeChannel.current) } catch {}
+        rmIpRealtimeChannel.current = null
+      }
+    }
+  }, [])  // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Compute RM/IP draft signature for the debounce effect dependency
+  const rmSharedSig = (() => { try { return JSON.stringify(rmDraft) } catch { return '' } })()
+  const ipSharedSig = (() => { try { return JSON.stringify(ipDraft) } catch { return '' } })()
+
+  // Debounced autosave — RM tab
+  useEffect(() => {
+    if (activeTab !== 'rm') return
+    if (!supabaseReady || !supabase) return
+    if (!rmIpSharedIdentityKey('rm', rmDraft)) return
+    if (rmIpFinalizedByOther && rmIpFinalizedByOther === rmIpSharedIdentityKey('rm', rmDraft)) return
+    // Skip the very first run after binding (that state came from load/restore)
+    if (!rmIpSharedReadyRef.current) { rmIpSharedReadyRef.current = true; return }
+
+    clearTimeout(rmIpSharedSaveTimer.current)
+    rmIpSharedSaveTimer.current = setTimeout(async () => {
+      setRmIpSharedStatus('saving')
+      const r = await saveRmIpSharedDraft('rm')
+      setRmIpSharedStatus(
+        r === 'saved' ? 'saved' : r === 'finalized' ? '' : r === 'error' ? 'error' : ''
+      )
+    }, 900)
+    return () => clearTimeout(rmIpSharedSaveTimer.current)
+  }, [activeTab, rmSharedSig])  // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Debounced autosave — IP tab
+  useEffect(() => {
+    if (activeTab !== 'ip') return
+    if (!supabaseReady || !supabase) return
+    if (!rmIpSharedIdentityKey('ip', ipDraft)) return
+    if (rmIpFinalizedByOther && rmIpFinalizedByOther === rmIpSharedIdentityKey('ip', ipDraft)) return
+    if (!rmIpSharedReadyRef.current) { rmIpSharedReadyRef.current = true; return }
+
+    clearTimeout(rmIpSharedSaveTimer.current)
+    rmIpSharedSaveTimer.current = setTimeout(async () => {
+      setRmIpSharedStatus('saving')
+      const r = await saveRmIpSharedDraft('ip')
+      setRmIpSharedStatus(
+        r === 'saved' ? 'saved' : r === 'finalized' ? '' : r === 'error' ? 'error' : ''
+      )
+    }, 900)
+    return () => clearTimeout(rmIpSharedSaveTimer.current)
+  }, [activeTab, ipSharedSig])  // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Reset RM/IP shared-draft binding when the tab changes
+  useEffect(() => {
+    if (activeTab !== 'rm' && activeTab !== 'ip') return
+    // Rebind: clear per-identity refs so the first autosave is skipped
+    rmIpSharedReadyRef.current  = false
+    rmIpSharedPushedSig.current = ''
+    // Key will be recomputed in the poll/subscription effect above
+  }, [activeTab])  // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── Load saved RM data from quality_control_records on date+batch change ──
+  // When the operator selects a date and enters a batch number, query
+  // quality_control_records for the most recent RM entry for that
+  // (date, batch_no, material) and restore its values into the form.
+  // This ensures data is shared across operators: Operator A saves → Operator B
+  // selects the same date+batch and sees A's saved values immediately.
+  // Does NOT clear existing draft values; only fills fields that are empty.
+  const rmLoadedKeyRef = useRef('')
+
+  useEffect(() => {
+    if (activeTab !== 'rm') return
+    if (!supabaseReady || !supabase) return
+    if (!rmDraft.date) return
+
+    const loadKey = `${rmDraft.date}|${rmDraft.batchNo || ''}|${rmDraft.selected || ''}`
+    if (rmLoadedKeyRef.current === loadKey) return
+    rmLoadedKeyRef.current = loadKey
+
+    // Need at least a date to query
+    if (!rmDraft.date) return
+
+    let cancelled = false
+    supabase
+      .from('quality_control_records')
+      .select('values, created_at')
+      .eq('tab', 'rm')
+      .order('created_at', { ascending: false })
+      .limit(50)
+      .then(({ data, error }) => {
+        if (cancelled || error || !data || !data.length) return
+        const batch = rmDraft.batchNo || ''
+        const mat   = rmDraft.selected || ''
+        const match = data.find(r => {
+          const v = r.values || {}
+          return v.date === rmDraft.date &&
+                 (v.batch_no || '') === batch &&
+                 (v.material || '') === mat
+        })
+        if (!match) return
+        const v = match.values || {}
+        // Restore saved values into the per-material bucket (merge — do not
+        // overwrite values the operator has already typed this session).
+        const META_KEYS = new Set([
+          'date','tested_by','material','batch_no','brand','supplier_name',
+          'invoice_no','time','__ts',
+        ])
+        const savedVals = {}
+        Object.keys(v).forEach(k => {
+          if (META_KEYS.has(k)) return
+          if (v[k] === undefined || v[k] === '' || v[k] === null) return
+          savedVals[k] = v[k]
+        })
+        if (Object.keys(savedVals).length === 0) return
+
+        setRmDraft(p => {
+          const mat_ = p.selected || ''
+          const vbm  = p.valuesByMaterial || {}
+          const cur  = vbm[mat_] || {}
+          // Saved values are the source of truth; merge over current empty fields
+          const merged = { ...savedVals, ...cur }
+          return {
+            ...p,
+            testedBy:     v.tested_by     || p.testedBy     || '',
+            supplierName: v.supplier_name || p.supplierName || '',
+            invoiceNo:    v.invoice_no    || p.invoiceNo    || '',
+            time:         v.time          || p.time         || '',
+            brand:        v.brand         || p.brand        || '',
+            valuesByMaterial: { ...vbm, [mat_]: merged },
+          }
+        })
+        console.log('[RM Restore] Restored saved values for', mat, 'on', rmDraft.date)
+      })
+    return () => { cancelled = true }
+  }, [activeTab, rmDraft.date, rmDraft.batchNo, rmDraft.selected])  // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── Load saved IP data from quality_control_records on date+batch change ──
+  const ipLoadedKeyRef = useRef('')
+
+  useEffect(() => {
+    if (activeTab !== 'ip') return
+    if (!supabaseReady || !supabase) return
+    if (!ipDraft.date) return
+
+    const loadKey = `${ipDraft.date}|${ipDraft.batchNo || ''}`
+    if (ipLoadedKeyRef.current === loadKey) return
+    ipLoadedKeyRef.current = loadKey
+
+    let cancelled = false
+    supabase
+      .from('quality_control_records')
+      .select('values, created_at')
+      .eq('tab', 'ip')
+      .order('created_at', { ascending: false })
+      .limit(30)
+      .then(({ data, error }) => {
+        if (cancelled || error || !data || !data.length) return
+        const batch = ipDraft.batchNo || ''
+        const match = data.find(r => {
+          const v = r.values || {}
+          return v.date === ipDraft.date && (v.batch_no || '') === batch
+        })
+        if (!match) return
+        const v = match.values || {}
+        const META_KEYS = new Set([
+          'date','tested_by','material','batch_no','brand','time','ip_mill_rows','__ts',
+        ])
+        const savedVals = {}
+        Object.keys(v).forEach(k => {
+          if (META_KEYS.has(k)) return
+          if (v[k] === undefined || v[k] === '' || v[k] === null) return
+          savedVals[k] = v[k]
+        })
+
+        setIpDraft(p => {
+          const cur = p.values || {}
+          const merged = { ...savedVals, ...cur }
+          // Restore mill rows if saved and current rows are all empty
+          let millRows = p.millRows
+          if (Array.isArray(v.ip_mill_rows) && v.ip_mill_rows.length) {
+            const anyFilled = (millRows || []).some(r => r.br || r.flowRate || r.pass)
+            if (!anyFilled) millRows = v.ip_mill_rows
+          }
+          return {
+            ...p,
+            testedBy: v.tested_by || p.testedBy || '',
+            time:     v.time      || p.time     || '',
+            brand:    v.brand     || p.brand    || '',
+            values:   merged,
+            millRows,
+          }
+        })
+        console.log('[IP Restore] Restored saved values for batch', batch, 'on', ipDraft.date)
+      })
+    return () => { cancelled = true }
+  }, [activeTab, ipDraft.date, ipDraft.batchNo])  // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── END RM / IP SHARED DRAFT ─────────────────────────────────────────────
+
   // Debounced live push when FG batch / moisture / suspensibility / dryer /
   // date / grade change (FG tab only, and only once a date is set).
   const fgMoistureVal = fgValues.fg_moisture
@@ -2438,8 +2939,6 @@ export default function QualityCheck({ user }) {
     if (activeTab === 'rm') {
       return {
         tab: 'rm',
-        date: date || null,
-        tested_by: testedBy || null,
         values: {
           ...captured,
           date: date || null,
@@ -2466,8 +2965,6 @@ export default function QualityCheck({ user }) {
       const tsMap = (buildRmIpRow._ipTsMap) || (ipDraft.tsMap || {})
       return {
         tab: 'ip',
-        date: date || null,
-        tested_by: testedBy || null,
         values: {
           ...captured,
           date: date || null,
@@ -2631,8 +3128,6 @@ export default function QualityCheck({ user }) {
 
     const row = {
       tab: 'fg',
-      date: date || null,
-      tested_by: testedBy || null,
       values: {
         ...capturedFilled,
         date: date || null,
@@ -3220,6 +3715,21 @@ export default function QualityCheck({ user }) {
       lastSavedSig.current = sig
       markLiveSaved(activeTab, row)   // mark as saved in Production → Activity
       emailQcReport(activeTab, row)   // email the report (Raw Material / In-Process) — fire-and-forget
+
+      // Finalize the RM/IP shared draft so other operators see the "already
+      // submitted" state and cannot overwrite the final record. Fire-and-forget:
+      // a finalization failure does not block the user — the row expires and is
+      // already marked finalized in quality_control_records anyway.
+      finalizeRmIpSharedDraft(activeTab, activeTab === 'rm' ? rmDraft : ipDraft).catch(() => {})
+
+      // Reset RM/IP shared-draft binding so a fresh entry starts clean
+      rmIpSharedKeyRef.current    = ''
+      rmIpSharedRevRef.current    = null
+      rmIpSharedReadyRef.current  = false
+      rmIpSharedPushedSig.current = ''
+      setRmIpSharedStatus('')
+      setRmIpFinalizedByOther('')
+
       showSavedToast()
       handleReset()   // clear the whole form after a successful save
       return
