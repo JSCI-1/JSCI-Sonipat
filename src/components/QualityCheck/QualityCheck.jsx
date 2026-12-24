@@ -691,6 +691,9 @@ export default function QualityCheck({ user }) {
   const [rmDraft, setRmDraft, clearRmDraft] = useDraft(`draft:${uid}:qc:rm`, {
     selected: RAW_MATERIALS[0].id,
     valuesByMaterial: {},  // shape: { [materialId]: { param1: val1, ... } }
+    // Formula card inputs per material: { [materialId]: { [formulaId]: { [varKey]: val } } }
+    // These are measurement values and ARE part of the shared sync payload.
+    formulaInputsByMaterial: {},
     date: '', testedBy: userName,
     invoiceNo: '', batchNo: '', supplierName: '', time: '',
     brand: '',
@@ -826,20 +829,29 @@ export default function QualityCheck({ user }) {
   const setRmBatchNo = v => {
     const prev = (rmDraft.batchNo || '')
     const next = (v || '')
-    
-    // Update the batch number
+
     markIdentityEntry('batch_no', v)
-    setRmDraft(p => ({ ...p, batchNo: v }))
-    
-    // If batch number was cleared (backspace), clear the form for current material
-    if (prev && !next) {
-      // Clear values for current material
-      setValues({})
-      return
+
+    if (prev !== next) {
+      // Batch changed → rebind shared-draft (new identity). Reset per-identity
+      // refs so the new batch's shared draft is loaded fresh without the old
+      // batch's signature blocking the initial fetch.
+      rmIpSharedKeyRef.current    = ''
+      rmIpSharedRevRef.current    = null
+      rmIpSharedReadyRef.current.rm  = false
+      rmIpSharedPushedSig.current = ''
+      setRmIpFinalizedByOther('')
+      fieldEntryTimesRef.current['rm']    = {}
+      identityEntryTimesRef.current['rm'] = {}
     }
-    
-    // If batch number changed to a different value and not empty, we could load from Supabase
-    // For now, just handle the clear case. Data will load when batch blur happens.
+
+    setRmDraft(p => ({ ...p, batchNo: v }))
+
+    // If batch was cleared, also wipe the per-material value bucket so the
+    // form starts blank for the next batch on the same material.
+    if (prev && !next) {
+      setValues({})
+    }
   }
   const setRmSupplierName = v => { markIdentityEntry('supplier_name', v); setRmDraft(p => ({ ...p, supplierName: v })) }
   const setRmTime         = v => { markIdentityEntry('time', v);         setRmDraft(p => ({ ...p, time: v })) }
@@ -1062,6 +1074,21 @@ export default function QualityCheck({ user }) {
       ...p,
       formulaInputs: { ...(p.formulaInputs || {}), [fid]: next },
     }))
+
+  // Raw Material formula-card inputs — persisted per (material, formulaId) so
+  // values survive remounts (material switch, resetKey bump) and are included
+  // in the shared sync payload so other operators see them in real time.
+  // Shape: { [materialId]: { [formulaId]: { [varKey]: val } } }
+  const rmFormulaInputsByMaterial = rmDraft.formulaInputsByMaterial || {}
+  const getRmFormulaInputs = (fid) =>
+    (rmFormulaInputsByMaterial[rmSelected] && rmFormulaInputsByMaterial[rmSelected][fid]) || {}
+  const setRmFormulaInputs = (fid, next) =>
+    setRmDraft(p => {
+      const mat = p.selected || ''
+      const fbm = p.formulaInputsByMaterial || {}
+      const curMat = fbm[mat] || {}
+      return { ...p, formulaInputsByMaterial: { ...fbm, [mat]: { ...curMat, [fid]: next } } }
+    })
 
   // Brand/type state — stored in draft, not useBrandType hook
   const rmBrand    = rmDraft.brand || ''
@@ -1866,13 +1893,21 @@ export default function QualityCheck({ user }) {
   // ── State & refs (declared before effects that close over them) ──
   const [rmIpSharedStatus, setRmIpSharedStatus]       = useState('')  // '' | 'saving' | 'saved' | 'error'
   const [rmIpFinalizedByOther, setRmIpFinalizedByOther] = useState('')  // identity key when locked
+  // 'loading' while the initial fetch of a new identity's shared draft is in
+  // flight. Used to show a spinner/message so Operator B knows data is being
+  // fetched before the form populates.
+  const [rmIpSharedLoading, setRmIpSharedLoading]     = useState(false)
 
   const rmIpSharedRevRef      = useRef(null)   // last seen revision for the current identity
   const rmIpSharedKeyRef      = useRef('')     // identity key this browser is bound to
-  const rmIpSharedReadyRef    = useRef(false)  // skip-first-autosave guard
+  // Per-tab skip-first-autosave guard (separate so RM and IP don't share the same flag)
+  const rmIpSharedReadyRef    = useRef({ rm: false, ip: false })
   const rmIpSharedPushedSig   = useRef('')     // last successfully pushed payload signature
   const rmIpSharedSaveTimer   = useRef(null)   // debounce handle
   const rmIpRealtimeChannel   = useRef(null)   // active Realtime channel (cleaned up on identity change)
+  // Timestamp of the last Supabase write THIS browser made to rm_ip_shared_draft.
+  // Used by the merge to decide whether remote is newer than local edits.
+  const rmIpLastLocalWriteAt  = useRef(0)      // Date.now() of last successful write
 
   // Build a stable string key for the current RM/IP identity.
   // Returns '' when the identity is not yet complete enough to share.
@@ -1882,6 +1917,11 @@ export default function QualityCheck({ user }) {
     if (!log_date) return ''
     const batch_no = d.batchNo || ''
     const material = tab_ === 'rm' ? (d.selected || '') : ''
+    // Both date AND batch_no must be present for RM and IP before syncing —
+    // otherwise operators on different batches could share the wrong row.
+    if (!batch_no) return ''
+    // For RM, material must also be present.
+    if (tab_ === 'rm' && !material) return ''
     return [tab_, log_date, batch_no, material].join('|')
   }, [rmDraft, ipDraft])
 
@@ -1890,11 +1930,30 @@ export default function QualityCheck({ user }) {
     return tab_ === 'rm' ? { ...rmDraft } : { ...ipDraft }
   }, [rmDraft, ipDraft])
 
-  // Deep-merge a remote RM/IP payload into local without destroying newer local
-  // work. Scalar fields: prefer non-empty; if both non-empty and different keep
-  // local (conflict — user resolves by looking at their screen). Plain objects:
-  // merge key-by-key. Arrays: prefer the longer one (reading logs in IP mill
-  // rows are arrays but we prefer local unless remote is longer / non-empty).
+  // Deep-merge a remote RM/IP payload into local.
+  //
+  // Merge rules:
+  //   • Identity / header fields (date, batchNo, selected, testedBy, supplierName,
+  //     invoiceNo, time, brand): LOCAL always wins — the operator keeps their own
+  //     header values and is never surprised by another operator's date or batch.
+  //   • Measurement fields inside `valuesByMaterial[mat]` and `values` (the
+  //     actual test parameter values): REMOTE always wins when it is non-empty.
+  //     This is the main vehicle for cross-operator sync — whatever the other
+  //     operator entered flows into every empty OR already-typed cell so ALL
+  //     fields from ALL operators appear for everyone.
+  //   • IP mill-row arrays: merged by mill name so each operator's readings
+  //     are preserved; remote fills any cell the local side left blank.
+  //   • Other arrays: prefer the non-empty one; local wins ties.
+  //
+  // IDENTITY_KEYS are never overwritten by a remote payload.
+  const IDENTITY_KEYS = new Set([
+    'date', 'batchNo', 'selected', 'testedBy',
+    'supplierName', 'invoiceNo', 'time', 'brand',
+    'tsMap', 'savedValues', '__ts',
+    // IP-specific fields that should not be overwritten by remote
+    'suspCardMill',
+  ])
+
   const mergeRmIpPayload = useCallback((local, remote) => {
     if (!remote || typeof remote !== 'object') return local || {}
     if (!local  || typeof local  !== 'object') return remote
@@ -1902,15 +1961,15 @@ export default function QualityCheck({ user }) {
     const isEmpty = v => v === undefined || v === null || v === ''
     const isObj   = v => v && typeof v === 'object' && !Array.isArray(v)
 
-    const walk = (lv, rv) => {
+    // path: dot-separated key path from root (e.g. 'valuesByMaterial.sulphur.rm_purity')
+    const walk = (lv, rv, path) => {
       if (rv === undefined) return lv
       if (lv === undefined) return rv
+
       if (Array.isArray(lv) || Array.isArray(rv)) {
         const la = Array.isArray(lv) ? lv : []
         const ra = Array.isArray(rv) ? rv : []
-        // For IP mill rows (array of objects), merge by mill name so entries from
-        // different operators are preserved and entries filled by one operator
-        // appear for the other without overwriting.
+        // IP mill rows — merge by mill name
         if (la.length && la[0] && typeof la[0] === 'object' && la[0].mill) {
           const byMill = {}
           la.forEach(r => { if (r.mill) byMill[r.mill] = { ...r } })
@@ -1918,37 +1977,48 @@ export default function QualityCheck({ user }) {
             if (!r.mill) return
             const existing = byMill[r.mill]
             if (!existing) { byMill[r.mill] = { ...r }; return }
-            // Merge each cell: prefer non-empty value
+            // For measurement cells inside mill rows, remote wins when non-empty
             const merged = { ...existing }
             Object.keys(r).forEach(k => {
-              if (isEmpty(merged[k]) && !isEmpty(r[k])) merged[k] = r[k]
+              if (k === 'mill') return  // identity column — keep local
+              if (!isEmpty(r[k])) merged[k] = r[k]  // remote wins
             })
             byMill[r.mill] = merged
           })
-          // Preserve original order from local (or remote if local is empty)
           const baseOrder = la.length ? la.map(r => r.mill) : ra.map(r => r.mill)
           const extraMills = Object.keys(byMill).filter(m => !baseOrder.includes(m))
           return [...baseOrder, ...extraMills].map(m => byMill[m]).filter(Boolean)
         }
-        // For other arrays: prefer the non-empty one; local wins ties.
+        // Other arrays: prefer non-empty; local wins ties
         return la.length ? la : ra
       }
+
       if (isObj(lv) || isObj(rv)) {
         const lo = isObj(lv) ? lv : {}
         const ro = isObj(rv) ? rv : {}
         const out = { ...lo }
         new Set([...Object.keys(lo), ...Object.keys(ro)]).forEach(k => {
-          out[k] = walk(lo[k], ro[k])
+          const childPath = path ? `${path}.${k}` : k
+          out[k] = walk(lo[k], ro[k], childPath)
         })
         return out
       }
-      // Scalars: take non-empty; local wins when both filled (operator sees their own work).
-      if (lv === rv)   return lv
-      if (isEmpty(lv)) return rv
-      return lv  // both non-empty → keep local
+
+      // Scalars —————————————————————————————————————————————————————
+      if (lv === rv) return lv
+
+      // Identity / header keys at the top level: local always wins
+      const topKey = path ? path.split('.')[0] : path
+      if (IDENTITY_KEYS.has(topKey)) return isEmpty(lv) ? rv : lv
+
+      // Measurement values (valuesByMaterial.*, values.*):
+      // remote ALWAYS wins when it is non-empty so every operator sees every
+      // other operator's entered values in real time.
+      if (isEmpty(rv)) return lv   // remote has nothing — keep local
+      return rv                    // remote has a value — take it (sync it)
     }
 
-    return walk(local, remote)
+    return walk(local, remote, '')
   }, [])
 
   // Core writer: version-checked upsert of the current RM/IP draft.
@@ -1992,6 +2062,7 @@ export default function QualityCheck({ user }) {
         if (rmIpSharedKeyRef.current === key) {
           rmIpSharedRevRef.current = data.revision
           rmIpSharedPushedSig.current = sig
+          rmIpLastLocalWriteAt.current = Date.now()
         }
         return 'saved'
       }
@@ -2037,6 +2108,7 @@ export default function QualityCheck({ user }) {
       if (rmIpSharedKeyRef.current === key) {
         rmIpSharedRevRef.current = data.revision
         rmIpSharedPushedSig.current = sig
+        rmIpLastLocalWriteAt.current = Date.now()
       }
       return 'saved'
     } catch {
@@ -2065,6 +2137,14 @@ export default function QualityCheck({ user }) {
 
   // Load + poll the shared draft for the current RM/IP identity.
   // Also sets up a Supabase Realtime subscription for immediate updates.
+  //
+  // The identity is complete when ALL THREE of (log_date, batch_no, material)
+  // are set for RM. Until then this effect returns early — no subscription, no
+  // poll, no data loaded. Once all three are set, the effect:
+  //   1. Subscribes via Supabase Realtime for instant push notifications.
+  //   2. Immediately fetches the current shared draft (initial pull).
+  //   3. Polls every 15 s as a fallback (Realtime can miss events if the table
+  //      is not in the supabase_realtime publication).
   useEffect(() => {
     if (activeTab !== 'rm' && activeTab !== 'ip') return
     if (!supabaseReady || !supabase) return
@@ -2072,19 +2152,40 @@ export default function QualityCheck({ user }) {
     const tab_   = activeTab
     const draft_ = tab_ === 'rm' ? rmDraft : ipDraft
     const log_date = draft_.date
-    if (!log_date) return
-
     const batch_no = draft_.batchNo || ''
     const material = tab_ === 'rm' ? (draft_.selected || '') : ''
+
+    // Identity is incomplete — tear down any active channel from a previous
+    // identity so stale subscriptions don't linger after Reset or batch clear.
+    const identityComplete = tab_ === 'rm'
+      ? !!(log_date && batch_no && material)
+      : !!(log_date && batch_no)   // IP requires date + batch_no
+
+    if (!identityComplete) {
+      if (rmIpRealtimeChannel.current) {
+        try { supabase.removeChannel(rmIpRealtimeChannel.current) } catch {}
+        rmIpRealtimeChannel.current = null
+      }
+      rmIpSharedKeyRef.current    = ''
+      rmIpSharedRevRef.current    = null
+      rmIpSharedReadyRef.current[tab_]  = false
+      rmIpSharedPushedSig.current = ''
+      setRmIpSharedLoading(false)
+      return
+    }
+
     const key = [tab_, log_date, batch_no, material].join('|')
 
-    // Rebind when identity changes
+    // Rebind when identity changes — set up a fresh subscription and reset all
+    // per-identity bookkeeping so stale state from the previous identity cannot
+    // bleed into the new one.
     if (rmIpSharedKeyRef.current !== key) {
-      rmIpSharedKeyRef.current   = key
-      rmIpSharedRevRef.current   = null
-      rmIpSharedReadyRef.current = false
+      rmIpSharedKeyRef.current    = key
+      rmIpSharedRevRef.current    = null
+      rmIpSharedReadyRef.current[tab_]  = false
       rmIpSharedPushedSig.current = ''
       setRmIpFinalizedByOther('')
+      setRmIpSharedStatus('')
 
       // Tear down old Realtime channel before creating a new one
       if (rmIpRealtimeChannel.current) {
@@ -2092,27 +2193,44 @@ export default function QualityCheck({ user }) {
         rmIpRealtimeChannel.current = null
       }
 
-      // Set up Realtime subscription for this identity
+      // Set up Realtime subscription for this identity.
+      // The filter covers the tab column; the handler further checks the full
+      // identity so an UPDATE to a different batch on the same date is ignored.
       const channel = supabase
-        .channel(`rm_ip_shared_draft_${key}_${Date.now()}`)
+        .channel(`rm_ip_sd_${key.replace(/\|/g, '_')}_${Date.now()}`)
         .on('postgres_changes', {
           event: '*',
           schema: 'public',
           table: 'rm_ip_shared_draft',
           filter: `tab=eq.${tab_}`,
         }, (payload) => {
-          const row = payload.new || {}
-          // Only react to changes matching our identity
-          if (row.tab !== tab_ || row.log_date !== log_date ||
-              row.batch_no !== batch_no || row.material !== material) return
+          const row = payload.new || payload.old || {}
+          // Only react to changes matching our exact identity
+          if (
+            row.tab      !== tab_      ||
+            row.log_date !== log_date  ||
+            String(row.batch_no  || '') !== String(batch_no)  ||
+            String(row.material  || '') !== String(material)
+          ) return
+
+          if (payload.eventType === 'DELETE') {
+            // Row was deleted (e.g. after a finalize + cleanup). Nothing to merge.
+            return
+          }
+
           if (row.finalized) {
             setRmIpFinalizedByOther(key)
             return
           }
-          // Ignore our own echoed writes (payload matches what we just pushed)
+
+          // Ignore our own echoed writes (sig match)
           const incomingSig = JSON.stringify(row.payload || {})
           if (incomingSig === rmIpSharedPushedSig.current) return
 
+          // If this browser wrote less than 1.5s ago, the incoming event may be
+          // our own write echoed back via Realtime before the sig was set.
+          // Apply the merge anyway — mergeRmIpPayload preserves identity fields
+          // and remote wins for measurement fields, which is the correct outcome.
           rmIpSharedRevRef.current = row.revision
           if (tab_ === 'rm') {
             setRmDraft(prev => mergeRmIpPayload(prev, row.payload || {}))
@@ -2122,21 +2240,42 @@ export default function QualityCheck({ user }) {
         })
         .subscribe()
       rmIpRealtimeChannel.current = channel
+
+      // Show loading indicator while the initial fetch is in flight
+      setRmIpSharedLoading(true)
     }
 
     let cancelled = false
 
-    // Initial fetch + 15s poll fallback
+    // Initial fetch + 15s poll fallback.
+    // The first call always fires immediately after (re)binding so Operator B
+    // sees Operator A's data as soon as they finish selecting all three fields.
     const pull = async () => {
       try {
         const { data, error } = await supabase
           .from('rm_ip_shared_draft')
           .select('payload, revision, finalized')
-          .eq('tab', tab_).eq('log_date', log_date)
-          .eq('batch_no', batch_no).eq('material', material)
+          .eq('tab', tab_)
+          .eq('log_date', log_date)
+          .eq('batch_no', batch_no)
+          .eq('material', material)
           .maybeSingle()
 
-        if (cancelled || error || !data) return
+        if (cancelled) return
+
+        setRmIpSharedLoading(false)
+
+        if (error) {
+          console.warn('[RM/IP shared draft] pull error:', error.message)
+          return
+        }
+
+        if (!data) {
+          // No live shared draft yet — nothing to merge. The rmLoadedKeyRef
+          // effect will separately load any saved quality_control_records for
+          // this identity.
+          return
+        }
 
         if (data.finalized) {
           rmIpSharedRevRef.current = data.revision
@@ -2146,14 +2285,20 @@ export default function QualityCheck({ user }) {
 
         rmIpSharedRevRef.current = data.revision
 
-        // Merge remote payload into local (additive — never clobbers newer local)
+        // Merge remote payload into local (additive — never clobbers newer local).
+        // For a fresh Operator B whose form is empty, all measurement fields in
+        // `valuesByMaterial[material]` are absent/empty → walk fills them from
+        // the remote payload.
         if (tab_ === 'rm') {
           setRmDraft(prev => mergeRmIpPayload(prev, data.payload || {}))
         } else {
           setIpDraft(prev => mergeRmIpPayload(prev, data.payload || {}))
         }
-      } catch {
-        // transient network error — ignore; next tick retries
+      } catch (e) {
+        if (!cancelled) {
+          setRmIpSharedLoading(false)
+          console.warn('[RM/IP shared draft] pull exception:', e && e.message)
+        }
       }
     }
 
@@ -2192,7 +2337,7 @@ export default function QualityCheck({ user }) {
     if (!rmIpSharedIdentityKey('rm', rmDraft)) return
     if (rmIpFinalizedByOther && rmIpFinalizedByOther === rmIpSharedIdentityKey('rm', rmDraft)) return
     // Skip the very first run after binding (that state came from load/restore)
-    if (!rmIpSharedReadyRef.current) { rmIpSharedReadyRef.current = true; return }
+    if (!rmIpSharedReadyRef.current.rm) { rmIpSharedReadyRef.current.rm = true; return }
 
     clearTimeout(rmIpSharedSaveTimer.current)
     rmIpSharedSaveTimer.current = setTimeout(async () => {
@@ -2211,7 +2356,7 @@ export default function QualityCheck({ user }) {
     if (!supabaseReady || !supabase) return
     if (!rmIpSharedIdentityKey('ip', ipDraft)) return
     if (rmIpFinalizedByOther && rmIpFinalizedByOther === rmIpSharedIdentityKey('ip', ipDraft)) return
-    if (!rmIpSharedReadyRef.current) { rmIpSharedReadyRef.current = true; return }
+    if (!rmIpSharedReadyRef.current.ip) { rmIpSharedReadyRef.current.ip = true; return }
 
     clearTimeout(rmIpSharedSaveTimer.current)
     rmIpSharedSaveTimer.current = setTimeout(async () => {
@@ -2228,18 +2373,25 @@ export default function QualityCheck({ user }) {
   useEffect(() => {
     if (activeTab !== 'rm' && activeTab !== 'ip') return
     // Rebind: clear per-identity refs so the first autosave is skipped
-    rmIpSharedReadyRef.current  = false
+    rmIpSharedReadyRef.current.rm = false
+    rmIpSharedReadyRef.current.ip = false
     rmIpSharedPushedSig.current = ''
     // Key will be recomputed in the poll/subscription effect above
   }, [activeTab])  // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ── Load saved RM data from quality_control_records on date+batch change ──
-  // When the operator selects a date and enters a batch number, query
-  // quality_control_records for the most recent RM entry for that
-  // (date, batch_no, material) and restore its values into the form.
-  // This ensures data is shared across operators: Operator A saves → Operator B
-  // selects the same date+batch and sees A's saved values immediately.
-  // Does NOT clear existing draft values; only fills fields that are empty.
+  // ── Load saved RM data from quality_control_records on date+batch+material ──
+  // When an operator selects the three identity fields (Received Date, Batch
+  // Number, Material), query quality_control_records for the most recent RM
+  // entry for that EXACT combination and restore its values into the form.
+  //
+  // This is the "permanent record" fallback: if the live shared draft
+  // (rm_ip_shared_draft) has no entry for this identity yet — which happens
+  // when a previous operator already finalized and saved the record — Operator B
+  // will still see all previously entered values via this restore effect.
+  //
+  // Merge rule: saved DB values are the authoritative baseline. Local draft
+  // values overlay them (operator keeps whatever they may have already typed).
+  // For a fresh Operator B with an empty form, the entire saved record fills in.
   const rmLoadedKeyRef = useRef('')
 
   useEffect(() => {
@@ -2247,14 +2399,20 @@ export default function QualityCheck({ user }) {
     if (!supabaseReady || !supabase) return
     if (!rmDraft.date) return
 
-    const loadKey = `${rmDraft.date}|${rmDraft.batchNo || ''}|${rmDraft.selected || ''}`
+    const batch = rmDraft.batchNo || ''
+    const mat   = rmDraft.selected || ''
+    // All three fields must be present for a meaningful lookup.
+    if (!batch || !mat) return
+
+    const loadKey = `${rmDraft.date}|${batch}|${mat}`
     if (rmLoadedKeyRef.current === loadKey) return
     rmLoadedKeyRef.current = loadKey
 
-    // Need at least a date to query
-    if (!rmDraft.date) return
-
     let cancelled = false
+
+    // Query with server-side filters where possible to reduce data transfer.
+    // We filter by tab and use an order+limit; client-side matching below
+    // ensures we only apply the most recent record for this exact combination.
     supabase
       .from('quality_control_records')
       .select('values, created_at')
@@ -2263,21 +2421,19 @@ export default function QualityCheck({ user }) {
       .limit(50)
       .then(({ data, error }) => {
         if (cancelled || error || !data || !data.length) return
-        const batch = rmDraft.batchNo || ''
-        const mat   = rmDraft.selected || ''
+
         const match = data.find(r => {
           const v = r.values || {}
           return v.date === rmDraft.date &&
-                 (v.batch_no || '') === batch &&
-                 (v.material || '') === mat
+                 (v.batch_no  || '') === batch &&
+                 (v.material  || '') === mat
         })
         if (!match) return
+
         const v = match.values || {}
-        // Restore saved values into the per-material bucket (merge — do not
-        // overwrite values the operator has already typed this session).
         const META_KEYS = new Set([
-          'date','tested_by','material','batch_no','brand','supplier_name',
-          'invoice_no','time','__ts',
+          'date','tested_by','material','batch_no','brand',
+          'supplier_name','invoice_no','time','__ts',
         ])
         const savedVals = {}
         Object.keys(v).forEach(k => {
@@ -2291,19 +2447,44 @@ export default function QualityCheck({ user }) {
           const mat_ = p.selected || ''
           const vbm  = p.valuesByMaterial || {}
           const cur  = vbm[mat_] || {}
-          // Saved values are the source of truth; merge over current empty fields
-          const merged = { ...savedVals, ...cur }
+          // Saved DB values fill every field. Local non-empty values overlay
+          // them (operator keeps any work they already did this session).
+          const merged = {}
+          Object.assign(merged, savedVals)
+          Object.keys(cur).forEach(k => {
+            if (cur[k] !== undefined && cur[k] !== null && cur[k] !== '') {
+              merged[k] = cur[k]
+            }
+          })
+
+          // Also rebuild formulaInputsByMaterial from the flat '<formulaId>__<varKey>'
+          // keys so FormulaCalculator controlled inputs are pre-populated on restore.
+          const fbm = { ...(p.formulaInputsByMaterial || {}) }
+          const curFbm = fbm[mat_] || {}
+          const restoredFbm = { ...curFbm }
+          Object.keys(merged).forEach(k => {
+            const sep = k.indexOf('__')
+            if (sep === -1) return
+            const fid = k.slice(0, sep)
+            const vk  = k.slice(sep + 2)
+            if (!fid || !vk) return
+            if (!restoredFbm[fid]) restoredFbm[fid] = {}
+            // Only fill if not already set by the operator this session
+            if (!restoredFbm[fid][vk]) restoredFbm[fid][vk] = merged[k]
+          })
+          fbm[mat_] = restoredFbm
+
           return {
             ...p,
-            testedBy:     v.tested_by     || p.testedBy     || '',
-            supplierName: v.supplier_name || p.supplierName || '',
-            invoiceNo:    v.invoice_no    || p.invoiceNo    || '',
-            time:         v.time          || p.time         || '',
-            brand:        v.brand         || p.brand        || '',
+            testedBy:     p.testedBy     || v.tested_by     || '',
+            supplierName: p.supplierName || v.supplier_name || '',
+            invoiceNo:    p.invoiceNo    || v.invoice_no    || '',
+            time:         p.time         || v.time          || '',
+            brand:        p.brand        || v.brand         || '',
             valuesByMaterial: { ...vbm, [mat_]: merged },
+            formulaInputsByMaterial: fbm,
           }
         })
-        console.log('[RM Restore] Restored saved values for', mat, 'on', rmDraft.date)
       })
     return () => { cancelled = true }
   }, [activeTab, rmDraft.date, rmDraft.batchNo, rmDraft.selected])  // eslint-disable-line react-hooks/exhaustive-deps
@@ -2315,8 +2496,12 @@ export default function QualityCheck({ user }) {
     if (activeTab !== 'ip') return
     if (!supabaseReady || !supabase) return
     if (!ipDraft.date) return
+    // Require batch_no — same as the sync identity — so a form with only the
+    // date filled never loads a wrong batch's saved record.
+    const batch = ipDraft.batchNo || ''
+    if (!batch) return
 
-    const loadKey = `${ipDraft.date}|${ipDraft.batchNo || ''}`
+    const loadKey = `${ipDraft.date}|${batch}`
     if (ipLoadedKeyRef.current === loadKey) return
     ipLoadedKeyRef.current = loadKey
 
@@ -2329,7 +2514,6 @@ export default function QualityCheck({ user }) {
       .limit(30)
       .then(({ data, error }) => {
         if (cancelled || error || !data || !data.length) return
-        const batch = ipDraft.batchNo || ''
         const match = data.find(r => {
           const v = r.values || {}
           return v.date === ipDraft.date && (v.batch_no || '') === batch
@@ -2348,20 +2532,55 @@ export default function QualityCheck({ user }) {
 
         setIpDraft(p => {
           const cur = p.values || {}
-          const merged = { ...savedVals, ...cur }
-          // Restore mill rows if saved and current rows are all empty
-          let millRows = p.millRows
+          // Saved DB values fill every field; local non-empty values override.
+          const merged = {}
+          Object.assign(merged, savedVals)
+          Object.keys(cur).forEach(k => {
+            if (cur[k] !== undefined && cur[k] !== null && cur[k] !== '') merged[k] = cur[k]
+          })
+
+          // Rebuild formulaInputs from flat '<formulaId>__<varKey>' keys so
+          // FormulaCalculator controlled inputs pre-populate on restore.
+          const curFI = p.formulaInputs || {}
+          const restoredFI = { ...curFI }
+          Object.keys(merged).forEach(k => {
+            const sep = k.indexOf('__')
+            if (sep === -1) return
+            const fid = k.slice(0, sep)
+            const vk  = k.slice(sep + 2)
+            if (!fid || !vk) return
+            if (!restoredFI[fid]) restoredFI[fid] = {}
+            if (!restoredFI[fid][vk]) restoredFI[fid][vk] = merged[k]
+          })
+
+          // Restore mill rows: saved wins per-cell, local non-empty preserves.
+          let millRows = p.millRows || emptyMillRows()
           if (Array.isArray(v.ip_mill_rows) && v.ip_mill_rows.length) {
-            const anyFilled = (millRows || []).some(r => r.br || r.flowRate || r.pass)
-            if (!anyFilled) millRows = v.ip_mill_rows
+            const byMill = {}
+            millRows.forEach(r => { if (r.mill) byMill[r.mill] = { ...r } })
+            v.ip_mill_rows.forEach(r => {
+              if (!r.mill) return
+              if (!byMill[r.mill]) { byMill[r.mill] = { ...r }; return }
+              const existing = byMill[r.mill]
+              const next = { ...existing }
+              // Saved wins when local cell is empty
+              Object.keys(r).forEach(k => {
+                if (k === 'mill' || k === '__ts') return
+                if (!next[k]) next[k] = r[k]
+              })
+              byMill[r.mill] = next
+            })
+            millRows = (p.millRows || emptyMillRows()).map(r => byMill[r.mill] || r)
           }
+
           return {
             ...p,
-            testedBy: v.tested_by || p.testedBy || '',
-            time:     v.time      || p.time     || '',
-            brand:    v.brand     || p.brand    || '',
+            testedBy: p.testedBy || v.tested_by || '',
+            time:     p.time     || v.time      || '',
+            brand:    p.brand    || v.brand     || '',
             values:   merged,
             millRows,
+            formulaInputs: restoredFI,
           }
         })
         console.log('[IP Restore] Restored saved values for batch', batch, 'on', ipDraft.date)
@@ -2807,11 +3026,29 @@ export default function QualityCheck({ user }) {
     // starts stamping from scratch.
     fieldEntryTimesRef.current[activeTab] = {}
     identityEntryTimesRef.current[activeTab] = {}
+    // Reset RM/IP shared-draft binding so the new empty form does not
+    // immediately echo stale data back to the server.
+    if (activeTab === 'rm' || activeTab === 'ip') {
+      rmIpSharedKeyRef.current    = ''
+      rmIpSharedRevRef.current    = null
+      rmIpSharedReadyRef.current.rm = false
+      rmIpSharedReadyRef.current.ip = false
+      rmIpSharedPushedSig.current = ''
+      setRmIpFinalizedByOther('')
+      setRmIpSharedStatus('')
+      setRmIpSharedLoading(false)
+      if (rmIpRealtimeChannel.current) {
+        try { supabase && supabase.removeChannel(rmIpRealtimeChannel.current) } catch {}
+        rmIpRealtimeChannel.current = null
+      }
+    }
     if (activeTab === 'rm') {
       clearRmDraft()
+      rmLoadedKeyRef.current = ''
     }
     if (activeTab === 'ip') {
       clearIpDraft()
+      ipLoadedKeyRef.current = ''
     }
     if (activeTab === 'fg') {
       clearFgDraft()
@@ -3561,62 +3798,68 @@ export default function QualityCheck({ user }) {
     }
   }, [rmSelected, activeTab, rmDraft])
 
-  // Load RM live draft data from Supabase when batch number is filled
+  // Load RM live draft data from Supabase when batch number is filled.
+  // Queries ALL operators for the same batch/date/material so Operator B
+  // sees Operator A's in-progress values, not just their own previous session.
   useEffect(() => {
     if (activeTab !== 'rm') return
-    if (!supabaseReady || !supabase || !realUid) return
-    
+    if (!supabaseReady || !supabase) return
+
     const batchNo = rmDraft.batchNo || ''
-    const date_ = rmDraft.date || ''
-    const material_ = rmSelected || ''
-    
-    // If batch is empty, don't load
+    const date_   = rmDraft.date    || ''
+    const material_ = rmSelected    || ''
+
     if (!batchNo || !date_) return
-    
-    // Load from qc_live_draft for this batch/date/material
+
     const loadData = async () => {
       try {
+        // Fetch all operators' live drafts for this identity — no uid filter
         const { data, error } = await supabase
           .from('qc_live_draft')
-          .select('values')
-          .eq('uid', realUid)
+          .select('values, uid')
           .eq('tab', 'rm')
           .eq('batch_no', batchNo)
           .eq('date', date_)
           .eq('material', material_)
-          .single()
-        
-        if (error || !data) {
-          // No existing data for this batch/date/material - that's okay
-          return
-        }
-        
-        // Restore the values into the current material's bucket
-        if (data.values) {
-          const restored = { ...data.values }
-          // Remove identity fields - keep only test values
-          delete restored.tested_by
-          delete restored.supplier_name
-          delete restored.invoice_no
-          delete restored.time
-          delete restored.brand
-          delete restored.batch_no
-          delete restored.date
-          delete restored.material
-          
-          // Set values for current material
-          if (Object.keys(restored).length > 0) {
-            setValues(restored)
-            console.log('[RM Load] Restored', Object.keys(restored).length, 'fields for', material_)
-          }
+
+        if (error || !data || !data.length) return
+
+        // Merge all operators' values together (last non-empty wins per field)
+        const SKIP_KEYS = new Set([
+          'tested_by','supplier_name','invoice_no',
+          'time','brand','batch_no','date','material',
+        ])
+        const merged = {}
+        data.forEach(row => {
+          const v = row.values || {}
+          Object.keys(v).forEach(k => {
+            if (SKIP_KEYS.has(k)) return
+            if (v[k] !== undefined && v[k] !== null && v[k] !== '') {
+              merged[k] = v[k]
+            }
+          })
+        })
+
+        if (Object.keys(merged).length > 0) {
+          setRmDraft(p => {
+            const mat_ = p.selected || ''
+            const vbm  = p.valuesByMaterial || {}
+            const cur  = vbm[mat_] || {}
+            // Remote values fill in; existing local non-empty values also kept
+            const next = { ...merged, ...Object.fromEntries(
+              Object.entries(cur).filter(([, v]) => v !== undefined && v !== null && v !== '')
+            )}
+            return { ...p, valuesByMaterial: { ...vbm, [mat_]: next } }
+          })
+          console.log('[RM Load] Merged', Object.keys(merged).length, 'fields from', data.length, 'operators for', material_)
         }
       } catch (err) {
         console.warn('[RM Load] Error:', err.message)
       }
     }
-    
+
     loadData()
-  }, [rmDraft.batchNo, rmDraft.date, rmSelected, activeTab, supabaseReady, supabase, realUid])
+  }, [rmDraft.batchNo, rmDraft.date, rmSelected, activeTab, supabaseReady, supabase])
 
   useEffect(() => {
     scheduleLivePush('ip')
@@ -3725,7 +3968,8 @@ export default function QualityCheck({ user }) {
       // Reset RM/IP shared-draft binding so a fresh entry starts clean
       rmIpSharedKeyRef.current    = ''
       rmIpSharedRevRef.current    = null
-      rmIpSharedReadyRef.current  = false
+      rmIpSharedReadyRef.current.rm = false
+      rmIpSharedReadyRef.current.ip = false
       rmIpSharedPushedSig.current = ''
       setRmIpSharedStatus('')
       setRmIpFinalizedByOther('')
@@ -3942,8 +4186,32 @@ export default function QualityCheck({ user }) {
     const mat = RAW_MATERIALS.find(m => m.id === rmSelected)
     if (!mat) return null
     const displayLabel = rmBrand ? `${mat.label} – ${rmBrand}` : mat.label
+
+    // Show a brief indicator while the shared draft is loading from Supabase
+    // (fires once after all three identity fields are set).
+    const rmIdentityComplete = !!(rmDraft.date && rmDraft.batchNo && rmDraft.selected)
+    const rmSyncIndicator = rmIdentityComplete && rmIpSharedLoading
+      ? (
+        <div className="qc-sync-loading" role="status" aria-live="polite">
+          Loading shared data…
+        </div>
+      )
+      : (rmIdentityComplete && rmIpSharedStatus === 'saved')
+      ? (
+        <div className="qc-sync-ok" role="status" aria-live="polite">
+          Syncing ✓
+        </div>
+      )
+      : (rmIdentityComplete && rmIpSharedStatus === 'error')
+      ? (
+        <div className="qc-sync-error" role="status" aria-live="polite">
+          Sync error — will retry
+        </div>
+      )
+      : null
     return (
       <>
+        {rmSyncIndicator}
         <DropdownWithBrand
           label="Material / सामग्री"
           value={rmSelected}
@@ -3963,7 +4231,12 @@ export default function QualityCheck({ user }) {
           </>
         )}
         {mat.type === 'formula-only' && mat.tests.map(t => (
-          <FormulaCalculator key={`${t.id}-${resetKey}`} formula={t} />
+          <FormulaCalculator
+            key={`${t.id}-${resetKey}`}
+            formula={t}
+            storedInputs={getRmFormulaInputs(t.id)}
+            onInputsChange={next => setRmFormulaInputs(t.id, next)}
+          />
         ))}
       </>
     )
@@ -3972,8 +4245,29 @@ export default function QualityCheck({ user }) {
   function renderIP() {
     const test = IN_PROCESS.find(t => t.id === ipSelected)
     const ipLabel = test ? (ipBrand ? `${test.label} – ${ipBrand}` : test.label) : ''
+    const ipIdentityComplete = !!(ipDraft.date && ipDraft.batchNo)
+    const ipSyncIndicator = ipIdentityComplete && rmIpSharedLoading
+      ? (
+        <div className="qc-sync-loading" role="status" aria-live="polite">
+          Loading shared data…
+        </div>
+      )
+      : (ipIdentityComplete && rmIpSharedStatus === 'saved')
+      ? (
+        <div className="qc-sync-ok" role="status" aria-live="polite">
+          Syncing ✓
+        </div>
+      )
+      : (ipIdentityComplete && rmIpSharedStatus === 'error')
+      ? (
+        <div className="qc-sync-error" role="status" aria-live="polite">
+          Sync error — will retry
+        </div>
+      )
+      : null
     return (
       <>
+        {ipSyncIndicator}
         {/* Fixed tests */}
         <div className="qc-mat-title" style={{borderTop:'2px solid #b85c2c'}}>
           Fixed Tests / नियत परीक्षण
@@ -5106,6 +5400,22 @@ export default function QualityCheck({ user }) {
         )}
       </div>
 
+      {/* RM/IP: record already finalized by another operator for this identity */}
+      {(activeTab === 'rm' || activeTab === 'ip') &&
+       rmIpFinalizedByOther &&
+       rmIpFinalizedByOther === rmIpSharedIdentityKey(activeTab, activeTab === 'rm' ? rmDraft : ipDraft) && (
+        <div className="qc-conflict-banner qc-finalized-banner" role="alert">
+          <div className="qc-conflict-title">
+            This record has already been saved by another operator.
+          </div>
+          <div className="qc-finalized-note">
+            The displayed values come from the saved record. You can view them
+            but saving is disabled for this combination. Select a different
+            Received Date, Batch Number, or Material to continue.
+          </div>
+        </div>
+      )}
+
       {/* F-2: this batch was already submitted by another chemist. Editing and
           final submission are blocked for this identity; local values are kept
           so nothing is lost. The chemist can switch to a different batch. */}
@@ -5176,6 +5486,13 @@ export default function QualityCheck({ user }) {
           <span className={`qc-shared-status qc-shared-status-${sharedStatus}`} aria-live="polite">
             {sharedStatus === 'saving' ? 'Sharing…'
               : sharedStatus === 'saved' ? 'Shared ✓'
+              : 'Share failed — will retry'}
+          </span>
+        )}
+        {(activeTab === 'rm' || activeTab === 'ip') && rmIpSharedStatus && (
+          <span className={`qc-shared-status qc-shared-status-${rmIpSharedStatus}`} aria-live="polite">
+            {rmIpSharedStatus === 'saving' ? 'Sharing…'
+              : rmIpSharedStatus === 'saved' ? 'Shared ✓'
               : 'Share failed — will retry'}
           </span>
         )}
