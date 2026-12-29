@@ -34,6 +34,7 @@ export function useAuth() {
     localStorage.removeItem('user_department')
     localStorage.removeItem('user_designation')
     document.cookie = 'auth_token=; path=/; max-age=0'
+    document.cookie = 'user_role=; path=/; max-age=0'
     router.push('/login')
   }
 

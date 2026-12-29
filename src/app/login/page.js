@@ -90,8 +90,9 @@ export default function LoginPage() {
       localStorage.setItem('user_department', data.department)
       localStorage.setItem('user_designation', data.designation)
       
-      // Set auth cookie
+      // Set auth cookie and role cookie
       document.cookie = `auth_token=${data.token}; path=/; max-age=${24 * 60 * 60}`
+      document.cookie = `user_role=${data.role}; path=/; max-age=${24 * 60 * 60}`
       
       // Redirect based on role
       const roleRedirects = {

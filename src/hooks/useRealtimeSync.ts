@@ -24,26 +24,52 @@ export function useRealtimeSync({
   const [isSubscribed, setIsSubscribed] = useState(false)
   const channelRef = useRef<any>(null)
 
+  // Keep the latest callbacks in a ref so the subscription effect never needs
+  // to re-run when the parent re-renders with new inline function references.
+  const cbRef = useRef({ onUpdate, onInsert, onDelete })
+  useEffect(() => {
+    cbRef.current = { onUpdate, onInsert, onDelete }
+  })
+
   // Initial fetch
   useEffect(() => {
     const fetchData = async () => {
       try {
         const supabase = createClient()
-        
+        if (!supabase) return
+
         let query = supabase.from(table).select('*')
-        
+
+        // Parse the filter string "and(col.op.val,...)" into individual
+        // .eq() / .gte() / .lte() calls that the Supabase JS client accepts.
+        // Supported operators: eq, neq, gt, gte, lt, lte.
         if (filter) {
-          query = query.filter(filter)
+          const stripped = filter.replace(/^and\(|\)$/g, '')
+          stripped.split(',').forEach(part => {
+            const m = part.trim().match(/^(\w+)\.(eq|neq|gt|gte|lt|lte)\.(.+)$/)
+            if (!m) return
+            const [, col, op, val] = m
+            if      (op === 'eq')  query = (query as any).eq(col, val)
+            else if (op === 'neq') query = (query as any).neq(col, val)
+            else if (op === 'gt')  query = (query as any).gt(col, val)
+            else if (op === 'gte') query = (query as any).gte(col, val)
+            else if (op === 'lt')  query = (query as any).lt(col, val)
+            else if (op === 'lte') query = (query as any).lte(col, val)
+          })
         }
-        
+
         const { data: initialData, error: fetchError } = await query
-        
-        if (fetchError) throw fetchError
+
+        if (fetchError) {
+          const msg = fetchError.message || fetchError.details || JSON.stringify(fetchError)
+          throw new Error(`[${table}] ${msg}`)
+        }
         setData(initialData || [])
         setError(null)
       } catch (err) {
-        setError(err as Error)
-        console.error(`Error fetching ${table}:`, err)
+        const e = err instanceof Error ? err : new Error(String(err))
+        setError(e)
+        console.error(`Error fetching ${table}:`, e.message)
       } finally {
         setIsLoading(false)
       }
@@ -52,12 +78,22 @@ export function useRealtimeSync({
     fetchData()
   }, [table, filter])
 
-  // Subscribe to realtime changes
+  // Subscribe to realtime changes.
+  // Depends only on `table` — callbacks are read from cbRef so this effect
+  // runs exactly once per table (not on every parent render).
   useEffect(() => {
     const supabase = createClient()
+    if (!supabase) return
 
+    // Tear down any previous channel for this table before creating a new one.
+    if (channelRef.current) {
+      try { supabase.removeChannel(channelRef.current) } catch {}
+      channelRef.current = null
+    }
+
+    let channel: any
     try {
-      const channel = supabase
+      channel = supabase
         .channel(`${table}-changes-${Date.now()}`)
         .on(
           'postgres_changes',
@@ -69,15 +105,15 @@ export function useRealtimeSync({
           (payload: any) => {
             if (payload.eventType === 'INSERT') {
               setData((prev) => [...prev, payload.new])
-              onInsert?.(payload.new)
+              cbRef.current.onInsert?.(payload.new)
             } else if (payload.eventType === 'UPDATE') {
               setData((prev) =>
                 prev.map((item) => (item.id === payload.new.id ? payload.new : item))
               )
-              onUpdate?.(payload.new)
+              cbRef.current.onUpdate?.(payload.new)
             } else if (payload.eventType === 'DELETE') {
               setData((prev) => prev.filter((item) => item.id !== payload.old.id))
-              onDelete?.(payload.old)
+              cbRef.current.onDelete?.(payload.old)
             }
           }
         )
@@ -92,33 +128,46 @@ export function useRealtimeSync({
 
     return () => {
       if (channelRef.current) {
-        try {
-          supabase.removeChannel(channelRef.current)
-        } catch (err) {
-          console.error('Error removing channel:', err)
-        }
+        try { supabase.removeChannel(channelRef.current) } catch {}
+        channelRef.current = null
       }
     }
-  }, [table, onUpdate, onInsert, onDelete])
+  }, [table]) // only re-subscribe when the table name changes
 
   const refetch = useCallback(async () => {
     setIsLoading(true)
     try {
       const supabase = createClient()
+      if (!supabase) return
       let query = supabase.from(table).select('*')
-      
+
       if (filter) {
-        query = query.filter(filter)
+        const stripped = filter.replace(/^and\(|\)$/g, '')
+        stripped.split(',').forEach(part => {
+          const m = part.trim().match(/^(\w+)\.(eq|neq|gt|gte|lt|lte)\.(.+)$/)
+          if (!m) return
+          const [, col, op, val] = m
+          if      (op === 'eq')  query = (query as any).eq(col, val)
+          else if (op === 'neq') query = (query as any).neq(col, val)
+          else if (op === 'gt')  query = (query as any).gt(col, val)
+          else if (op === 'gte') query = (query as any).gte(col, val)
+          else if (op === 'lt')  query = (query as any).lt(col, val)
+          else if (op === 'lte') query = (query as any).lte(col, val)
+        })
       }
-      
+
       const { data: refreshedData, error: fetchError } = await query
-      
-      if (fetchError) throw fetchError
+
+      if (fetchError) {
+        const msg = fetchError.message || fetchError.details || JSON.stringify(fetchError)
+        throw new Error(`[${table}] ${msg}`)
+      }
       setData(refreshedData || [])
       setError(null)
     } catch (err) {
-      setError(err as Error)
-      console.error(`Error refetching ${table}:`, err)
+      const e = err instanceof Error ? err : new Error(String(err))
+      setError(e)
+      console.error(`Error refetching ${table}:`, e.message)
     } finally {
       setIsLoading(false)
     }
