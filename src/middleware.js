@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 
 // Routes that never require authentication
-const PUBLIC_ROUTES = ['/login', '/api/auth/send-otp', '/api/auth/verify-otp']
+const PUBLIC_ROUTES = ['/login', '/api/auth/send-otp', '/api/auth/verify-otp', '/api/sheets-sync']
 
 // Which path each role is allowed to visit (prefix match)
 const ROLE_ALLOWED = {
