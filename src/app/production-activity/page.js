@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import Header from '@/components/Header'
-import TopNav from '@/components/TopNav'
+import BackToAdminWrapper from '@/components/BackToAdminWrapper'
 import { supabase, supabaseReady } from '@/lib/supabaseClient'
 import { useAuth } from '@/utils/useAuth'
 import './page.css'
@@ -672,7 +672,7 @@ export default function ProductionActivityPage() {
   return (
     <div className="pa-page">
       <Header />
-      <TopNav />
+      <BackToAdminWrapper sectionTitle="Production Activity" />
 
       <main className="pa-main">
         {/* ── Page header ── */}

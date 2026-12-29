@@ -1,14 +1,14 @@
 'use client'
 
 import Header from '@/components/Header'
-import TopNav from '@/components/TopNav'
+import BackToAdminWrapper from '@/components/BackToAdminWrapper'
 import ThermpackJobCard from '@/components/ThermpackJobCard'
 
 export default function ThermopackOperatorPage() {
   return (
     <div className="app">
       <Header />
-      <TopNav />
+      <BackToAdminWrapper sectionTitle="Thermopack Operator" />
       <main className="main-content">
         <ThermpackJobCard user={null} />
       </main>

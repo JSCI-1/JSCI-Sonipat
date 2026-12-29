@@ -1,7 +1,7 @@
 'use client'
 
 import Header from '@/components/Header'
-import TopNav from '@/components/TopNav'
+import BackToAdminWrapper from '@/components/BackToAdminWrapper'
 import React, { Suspense } from 'react'
 
 const QualityCheck = React.lazy(() => import('@/components/QualityCheck/QualityCheck'))
@@ -14,7 +14,7 @@ export default function QualityControlPage() {
   return (
     <div className="app">
       <Header />
-      <TopNav />
+      <BackToAdminWrapper sectionTitle="Quality Control" />
       <main className="main-content">
         <Suspense fallback={<QualityControlLoader />}>
           <QualityCheck user={null} />
@@ -27,4 +27,3 @@ export default function QualityControlPage() {
     </div>
   )
 }
-

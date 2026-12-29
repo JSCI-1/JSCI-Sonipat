@@ -1,14 +1,14 @@
 'use client'
 
 import Header from '@/components/Header'
-import TopNav from '@/components/TopNav'
+import BackToAdminWrapper from '@/components/BackToAdminWrapper'
 import SlurryWrapper from '@/components/SlurryWrapper'
 
 export default function BatchOperatorPage() {
   return (
     <div className="app">
       <Header />
-      <TopNav />
+      <BackToAdminWrapper sectionTitle="Batch Operator" />
       <main className="main-content">
         <SlurryWrapper />
       </main>

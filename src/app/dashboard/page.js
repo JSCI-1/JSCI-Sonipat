@@ -9,7 +9,7 @@ const SECTIONS = [
   {
     key: 'production',
     label: 'Production',
-    path: '/production-activity',
+    path: '/production-activity?from=admin',
     icon: '📊',
     color: '#7c3aed',
     bg: 'linear-gradient(135deg, #f3f0ff 0%, #ede9fe 100%)',
@@ -18,7 +18,7 @@ const SECTIONS = [
   {
     key: 'quality-control',
     label: 'Quality Control',
-    path: '/quality-control',
+    path: '/quality-control?from=admin',
     icon: '✅',
     color: '#059669',
     bg: 'linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)',
@@ -27,7 +27,7 @@ const SECTIONS = [
   {
     key: 'quality-records',
     label: 'Quality Control Records',
-    path: '/quality-control?tab=records',
+    path: '/quality-control?tab=records&from=admin',
     icon: '📋',
     color: '#059669',
     bg: 'linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)',
@@ -36,7 +36,7 @@ const SECTIONS = [
   {
     key: 'batch-operator',
     label: 'Batch Operator',
-    path: '/batch-operator',
+    path: '/batch-operator?from=admin',
     icon: '👥',
     color: '#d97706',
     bg: 'linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)',
@@ -45,7 +45,7 @@ const SECTIONS = [
   {
     key: 'batch-records',
     label: 'Batch Operator Records',
-    path: '/batch-operator?tab=records',
+    path: '/batch-operator?tab=records&from=admin',
     icon: '📋',
     color: '#d97706',
     bg: 'linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)',
@@ -54,7 +54,7 @@ const SECTIONS = [
   {
     key: 'slurry-operator',
     label: 'Slurry Operator',
-    path: '/slurry-operator',
+    path: '/slurry-operator?from=admin',
     icon: '💧',
     color: '#2563eb',
     bg: 'linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%)',
@@ -63,7 +63,7 @@ const SECTIONS = [
   {
     key: 'slurry-records',
     label: 'Slurry Operator Records',
-    path: '/slurry-operator?tab=records',
+    path: '/slurry-operator?tab=records&from=admin',
     icon: '📋',
     color: '#2563eb',
     bg: 'linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%)',
@@ -72,7 +72,7 @@ const SECTIONS = [
   {
     key: 'thermopack',
     label: 'Thermopack Operator',
-    path: '/thermopack-operator',
+    path: '/thermopack-operator?from=admin',
     icon: '🔥',
     color: '#dc2626',
     bg: 'linear-gradient(135deg, #fff5f5 0%, #fee2e2 100%)',
@@ -81,7 +81,7 @@ const SECTIONS = [
   {
     key: 'dryer',
     label: 'Dryer Operator',
-    path: '/dryer-operator',
+    path: '/dryer-operator?from=admin',
     icon: '⚙️',
     color: '#0891b2',
     bg: 'linear-gradient(135deg, #ecfeff 0%, #cffafe 100%)',
@@ -90,7 +90,7 @@ const SECTIONS = [
   {
     key: 'dryer-records',
     label: 'Dryer Operator Records',
-    path: '/dryer-operator?tab=records',
+    path: '/dryer-operator?tab=records&from=admin',
     icon: '📋',
     color: '#0891b2',
     bg: 'linear-gradient(135deg, #ecfeff 0%, #cffafe 100%)',
@@ -99,7 +99,7 @@ const SECTIONS = [
   {
     key: 'store',
     label: 'Store',
-    path: '/store',
+    path: '/store?from=admin',
     icon: '🏪',
     color: '#16a34a',
     bg: 'linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%)',
