@@ -4190,25 +4190,7 @@ export default function QualityCheck({ user }) {
     // Show a brief indicator while the shared draft is loading from Supabase
     // (fires once after all three identity fields are set).
     const rmIdentityComplete = !!(rmDraft.date && rmDraft.batchNo && rmDraft.selected)
-    const rmSyncIndicator = rmIdentityComplete && rmIpSharedLoading
-      ? (
-        <div className="qc-sync-loading" role="status" aria-live="polite">
-          Loading shared data…
-        </div>
-      )
-      : (rmIdentityComplete && rmIpSharedStatus === 'saved')
-      ? (
-        <div className="qc-sync-ok" role="status" aria-live="polite">
-          Syncing ✓
-        </div>
-      )
-      : (rmIdentityComplete && rmIpSharedStatus === 'error')
-      ? (
-        <div className="qc-sync-error" role="status" aria-live="polite">
-          Sync error — will retry
-        </div>
-      )
-      : null
+    const rmSyncIndicator = null
     return (
       <>
         {rmSyncIndicator}
@@ -4246,25 +4228,7 @@ export default function QualityCheck({ user }) {
     const test = IN_PROCESS.find(t => t.id === ipSelected)
     const ipLabel = test ? (ipBrand ? `${test.label} – ${ipBrand}` : test.label) : ''
     const ipIdentityComplete = !!(ipDraft.date && ipDraft.batchNo)
-    const ipSyncIndicator = ipIdentityComplete && rmIpSharedLoading
-      ? (
-        <div className="qc-sync-loading" role="status" aria-live="polite">
-          Loading shared data…
-        </div>
-      )
-      : (ipIdentityComplete && rmIpSharedStatus === 'saved')
-      ? (
-        <div className="qc-sync-ok" role="status" aria-live="polite">
-          Syncing ✓
-        </div>
-      )
-      : (ipIdentityComplete && rmIpSharedStatus === 'error')
-      ? (
-        <div className="qc-sync-error" role="status" aria-live="polite">
-          Sync error — will retry
-        </div>
-      )
-      : null
+    const ipSyncIndicator = null
     return (
       <>
         {ipSyncIndicator}
@@ -5482,14 +5446,14 @@ export default function QualityCheck({ user }) {
         {qcError && (
           <div className="qc-error">Error: {qcError}</div>
         )}
-        {activeTab === 'fg' && sharedStatus && (
+        {false && activeTab === 'fg' && sharedStatus && (
           <span className={`qc-shared-status qc-shared-status-${sharedStatus}`} aria-live="polite">
             {sharedStatus === 'saving' ? 'Sharing…'
               : sharedStatus === 'saved' ? 'Shared ✓'
               : 'Share failed — will retry'}
           </span>
         )}
-        {(activeTab === 'rm' || activeTab === 'ip') && rmIpSharedStatus && (
+        {false && (activeTab === 'rm' || activeTab === 'ip') && rmIpSharedStatus && (
           <span className={`qc-shared-status qc-shared-status-${rmIpSharedStatus}`} aria-live="polite">
             {rmIpSharedStatus === 'saving' ? 'Sharing…'
               : rmIpSharedStatus === 'saved' ? 'Shared ✓'
