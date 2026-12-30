@@ -1295,12 +1295,12 @@ export default function ThermpackJobCard() {
 
         </div>
 
-        {/* ══ SECTION 3: Common Entries (10/6 L kCal) ══ */}
+        {/* ══ SECTION 3: Common Entries (15/10 L kCal) ══ */}
 
         <div className="tjc-section">
 
           <div className="stock-header">
-            Common Entries (10/6 L kCal) /{' '}
+            Common Entries (15/10 L kCal) /{' '}
             <span className="hi">
               सामान्य प्रविष्टि
             </span>
@@ -1441,8 +1441,8 @@ export default function ThermpackJobCard() {
                   }
                 >
                   {v === '10L'
-                    ? '10 L kCal'
-                    : '6 L kCal'}
+                    ? '15 L kCal'
+                    : '10 L kCal'}
                 </button>
               ))}
 
@@ -1451,8 +1451,8 @@ export default function ThermpackJobCard() {
             <span className="log-variant-badge">
               Hourly Log —{' '}
               {form.log_variant === '10L'
-                ? '10 L kCal'
-                : '6 L kCal'}
+                ? '15 L kCal'
+                : '10 L kCal'}
             </span>
 
           </div>
@@ -1836,7 +1836,7 @@ export default function ThermpackJobCard() {
           <div className="stock-header">
             Summary / <span className="hi">सारांश</span>
             <span className="log-variant-badge" style={{marginLeft:'12px',fontSize:'11px'}}>
-              {form.log_variant === '10L' ? '10 L kCal' : '6 L kCal'}
+              {form.log_variant === '10L' ? '15 L kCal' : '10 L kCal'}
             </span>
           </div>
 
@@ -2060,12 +2060,12 @@ export default function ThermpackJobCard() {
                   <button key={v} type="button"
                     className={`log-variant-btn ${motorForm.motor_variant === v ? 'log-variant-active' : ''}`}
                     onClick={() => setMotorForm(p => ({ ...p, motor_variant: v }))}>
-                    {v === '10L' ? '10 L kCal' : '6 L kCal'}
+                    {v === '10L' ? '15 L kCal' : '10 L kCal'}
                   </button>
                 ))}
               </div>
               <span className="log-variant-badge">
-                Motor Amp — {motorForm.motor_variant === '10L' ? '10 L kCal' : '6 L kCal'}
+                Motor Amp — {motorForm.motor_variant === '10L' ? '15 L kCal' : '10 L kCal'}
               </span>
             </div>
 

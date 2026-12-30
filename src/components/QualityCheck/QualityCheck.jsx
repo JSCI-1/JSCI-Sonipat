@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback, Fragment } from 'react'
+﻿import React, { useState, useRef, useEffect, useCallback, Fragment } from 'react'
 import { RAW_MATERIALS, IN_PROCESS, IN_PROCESS_PINNED, FINISHED_GOODS } from '../../data/qualityData.js'
 import { UPL_GRADES, TABLE_GRADES } from '../../data/uplData.js'
 import { evaluate, calcSuspensibility } from '../../utils/qualityUtils.js'
@@ -721,11 +721,11 @@ export default function QualityCheck({ user }) {
     // OMRI sieve calculation log: timestamped entries per sieve test.
     //   { fg_wetSieve: [{ result, status, time, targetLabel }], fg_drySieve: [...] }
     sieveLog: {},
-    // Per-dryer FG value buckets (ND1 / ND2). Fully independent — switching
-    // never overwrites/clears/mixes. Legacy flat `values` is migrated into ND1.
-    dryer: 'ND1',
+    // Per-dryer FG value buckets (SD1 / SD2). Fully independent — switching
+    // never overwrites/clears/mixes. Legacy flat `values` is migrated into SD1.
+    dryer: 'SD1',
     // Per-(dryer, grade) FG values, per-grade UPL values, per-grade sieve logs.
-    valuesByDryer: { ND1: {}, ND2: {} },   // shape: { [dryer]: { [grade]: {...} } }
+    valuesByDryer: { SD1: {}, SD2: {} },   // shape: { [dryer]: { [grade]: {...} } }
     uplValuesByGrade: {},                   // shape: { [grade]: {...} }
     sieveLogByGrade: {},                    // shape: { [grade]: { fg_wetSieve:[], fg_drySieve:[] } }
     // Per-grade Suspensibility sample time + bag no. (persisted so refreshing
@@ -741,16 +741,16 @@ export default function QualityCheck({ user }) {
 
   // ── FG per-dryer × per-grade buckets ──
   // FG values, UPL values, and sieve logs are kept independent per
-  // (dryer, grade) so switching ND1/ND2 or Normal/Export/OMRI/Colour never
+  // (dryer, grade) so switching SD1/SD2 or Normal/Export/OMRI/Colour never
   // overwrites, clears, or mixes another combination's data. Backward
-  // compatible with old flat drafts (legacy `values` migrates into ND1/normal;
+  // compatible with old flat drafts (legacy `values` migrates into SD1/normal;
   // flat uplValues/sieveLog migrate into the 'normal' grade). Handled via
   // derived reads + setter rewrites so DRAFT_VERSION does not need bumping.
-  const fgDryer   = fgDraft.dryer || 'ND1'
+  const fgDryer   = fgDraft.dryer || 'SD1'
   const fgGrade   = fgDraft.uplGrade || 'normal'
 
   // Legacy-safe per-(dryer,grade) values bucket.
-  const fgValuesByDryer = fgDraft.valuesByDryer || { ND1: { normal: fgDraft.values || {} }, ND2: {} }
+  const fgValuesByDryer = fgDraft.valuesByDryer || { SD1: { normal: fgDraft.values || {} }, SD2: {} }
   const fgDryerBucket   = fgValuesByDryer[fgDryer] || {}
   // A dryer bucket may be legacy flat (values object) or grade-keyed.
   const fgValues = (fgDryerBucket && typeof fgDryerBucket === 'object' && !Array.isArray(fgDryerBucket))
@@ -798,9 +798,9 @@ export default function QualityCheck({ user }) {
     else setFgDraft(p => {
       // Write into the CURRENT (dryer, grade) bucket only — every other
       // combination is preserved untouched (never overwritten/cleared/mixed).
-      const dryer = p.dryer || 'ND1'
+      const dryer = p.dryer || 'SD1'
       const grade = p.uplGrade || 'normal'
-      const vbd   = p.valuesByDryer || { ND1: { normal: p.values || {} }, ND2: {} }
+      const vbd   = p.valuesByDryer || { SD1: { normal: p.values || {} }, SD2: {} }
       let   db    = vbd[dryer] || {}
       // Normalize a legacy flat dryer bucket → { normal: {...} }
       if (db && typeof db === 'object' && (db.fg_moisture !== undefined || db.fg_susp !== undefined)) {
@@ -812,7 +812,7 @@ export default function QualityCheck({ user }) {
     })
   }
   const setFgDryer = v => setFgDraft(p => {
-    const vbd = p.valuesByDryer || { ND1: { normal: p.values || {} }, ND2: {} }
+    const vbd = p.valuesByDryer || { SD1: { normal: p.values || {} }, SD2: {} }
     return { ...p, dryer: v, valuesByDryer: vbd }
   })
   const setDate = v => {
@@ -889,7 +889,7 @@ export default function QualityCheck({ user }) {
       batchNo: v,
       // Clear all per-(dryer,grade) measurement buckets, UPL values, and the
       // sieve/moisture reading logs so no previous-batch data stays visible.
-      valuesByDryer: { ND1: {}, ND2: {} },
+      valuesByDryer: { SD1: {}, SD2: {} },
       values: {},
       uplValues: {},
       uplValuesByGrade: {},
@@ -1179,12 +1179,12 @@ export default function QualityCheck({ user }) {
     if (!FG_ACTIVITY_LIVE_PUSH_ENABLED) return
     if (!supabaseReady || !supabase) return
     const d = fgDraft || {}
-    const dryer = d.dryer || 'ND1'
+    const dryer = d.dryer || 'SD1'
     const logDate = d.date
     if (!logDate) return   // need a date to key the live row
     const grade = d.uplGrade || 'normal'
     // Read the CURRENT (dryer, grade) buckets (shape matches the derived reads).
-    const vbd = d.valuesByDryer || { ND1: { normal: d.values || {} }, ND2: {} }
+    const vbd = d.valuesByDryer || { SD1: { normal: d.values || {} }, SD2: {} }
     let db = vbd[dryer] || {}
     if (db && typeof db === 'object' && (db.fg_moisture !== undefined || db.fg_susp !== undefined)) {
       db = { normal: db }   // normalize legacy flat bucket
@@ -1206,7 +1206,7 @@ export default function QualityCheck({ user }) {
     // The row goes live in Production → Activity ONLY once ALL of the required
     // fields below are active. Until then nothing is pushed, so no partial /
     // incomplete row ever appears. Required (per request):
-    //   • Batch No.                       • Dryer (ND1/ND2)
+    //   • Batch No.                       • Dryer (SD1/SD2)
     //   • Moisture readings (≥1 recorded)
     //   • Wet/Dry Sieve readings AS PER GRADE:
     //       – OMRI   → BOTH Wet Sieve AND Dry Sieve have ≥1 reading
@@ -1312,7 +1312,7 @@ export default function QualityCheck({ user }) {
     if (!logDate) return                 // need a date to key the live row
     if (testId !== 'fg_wetSieve' && testId !== 'fg_drySieve') return
     const grade   = d.uplGrade || 'normal'
-    const dryer   = d.dryer || 'ND1'
+    const dryer   = d.dryer || 'SD1'
     const product = d.selected || null   // product id (e.g. 'sulphur80wdg')
 
     // Normalize the readings into the stored shape: ordered, with a 1-based
@@ -1371,7 +1371,7 @@ export default function QualityCheck({ user }) {
     const logDate = d.date
     if (!logDate) return                 // need a date to key the live row
     const grade   = d.uplGrade || 'normal'
-    const dryer   = d.dryer || 'ND1'
+    const dryer   = d.dryer || 'SD1'
     const product = d.selected || null   // product id (e.g. 'sulphur80wdg')
 
     const arr = Array.isArray(readingsArr) ? readingsArr : []
@@ -1483,7 +1483,7 @@ export default function QualityCheck({ user }) {
     const d = fgDraft || {}
     const log_date = d.date
     const product  = d.selected
-    const dryer    = d.dryer || 'ND1'
+    const dryer    = d.dryer || 'SD1'
     const grade    = d.uplGrade || 'normal'
     if (!log_date || !product || !dryer || !grade) return null
     return { log_date, batch_no: d.batchNo || null, product, grade, dryer }
@@ -2678,7 +2678,7 @@ export default function QualityCheck({ user }) {
     // part of the identity: WITHOUT it, starting a new batch on the SAME date +
     // dryer + grade would reload the PREVIOUS batch's saved values (incl. the
     // sieve / moisture reading logs) into the fresh form — the stale-data bug.
-    const loadKey = `${fgDraft.date}|${fgDraft.dryer || 'ND1'}|${fgDraft.uplGrade || 'normal'}|${fgDraft.batchNo || ''}`
+    const loadKey = `${fgDraft.date}|${fgDraft.dryer || 'SD1'}|${fgDraft.uplGrade || 'normal'}|${fgDraft.batchNo || ''}`
     if (fgLoadedKeyRef.current === loadKey) return
     fgLoadedKeyRef.current = loadKey
 
@@ -2692,7 +2692,7 @@ export default function QualityCheck({ user }) {
       .then(({ data, error }) => {
         if (cancelled || error || !data || !data.length) return
         // Find the most recent record matching the selected (date, dryer, grade).
-        const dryer = fgDraft.dryer || 'ND1'
+        const dryer = fgDraft.dryer || 'SD1'
         const grade = fgDraft.uplGrade || 'normal'
         // Match on the FULL identity including batch_no. A new batch on the same
         // date/dryer/grade must NOT pull back the previous batch's saved values.
@@ -2700,7 +2700,7 @@ export default function QualityCheck({ user }) {
         const match = data.find(r => {
           const v = r.values || {}
           return v.date === fgDraft.date &&
-                 (v.dryer || 'ND1') === dryer &&
+                 (v.dryer || 'SD1') === dryer &&
                  (v.grade || 'normal') === grade &&
                  (v.batch_no || '') === batchNo
         })
@@ -2731,9 +2731,9 @@ export default function QualityCheck({ user }) {
         const v = match.values || {}
         // Restore the saved values into the current (dryer, grade) bucket.
         setFgDraft(p => {
-          const d = p.dryer || 'ND1'
+          const d = p.dryer || 'SD1'
           const g = p.uplGrade || 'normal'
-          const vbd = p.valuesByDryer || { ND1: { normal: {} }, ND2: {} }
+          const vbd = p.valuesByDryer || { SD1: { normal: {} }, SD2: {} }
           let db = vbd[dryer] || {}
           if (db && typeof db === 'object' && (db.fg_moisture !== undefined || db.fg_susp !== undefined)) {
             db = { normal: db }
@@ -4517,7 +4517,7 @@ export default function QualityCheck({ user }) {
             </div>
           )}
 
-          {/* Select Dryer dropdown — ND1 / ND2 (always shown for all FG products) */}
+          {/* Select Dryer dropdown — SD1 / SD2 (always shown for all FG products) */}
           <div className="qc-grade-field">
             <label className="qc-dropdown-label">Select Dryer / ड्रायर चुनें</label>
             <select
@@ -4530,8 +4530,8 @@ export default function QualityCheck({ user }) {
                 setResetKey(k => k + 1)
               }}
             >
-              <option value="ND1">ND1</option>
-              <option value="ND2">ND2</option>
+              <option value="SD1">SD1</option>
+              <option value="SD2">SD2</option>
             </select>
           </div>
         </div>
