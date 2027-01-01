@@ -30,6 +30,19 @@ const TIME_SLOTS = [
   '1:30', '2:30', '3:30', '4:30', '5:30', '6:30',
 ]
 
+// Convert a TIME_SLOT value ('H:30') to a 12-hour AM/PM display label.
+// Each slot at H:30 represents the hour ending at H+1:00, so it is labelled
+// with the next whole hour (e.g. 7:30 → 8 AM, 12:30 → 1 PM, 23:30 → 12 AM).
+// The slot value itself never changes — only the label shown to the operator.
+function formatSlot(slot) {
+  const h24Raw = parseInt(slot.split(':')[0], 10)
+  if (isNaN(h24Raw)) return slot
+  const h24 = (h24Raw + 1) % 24          // next whole hour
+  const suffix = h24 < 12 ? 'AM' : 'PM'
+  const h12 = h24 === 0 ? 12 : h24 > 12 ? h24 - 12 : h24
+  return `${h12} ${suffix}`
+}
+
 const LOG_FIELDS_15L = [
   'temp_in',
   'temp_out',
@@ -2331,7 +2344,7 @@ export default function ThermpackJobCard() {
                   >
 
                     <td className="col-time">
-                      {slot}
+                      {formatSlot(slot)}
                     </td>
 
                     <td>

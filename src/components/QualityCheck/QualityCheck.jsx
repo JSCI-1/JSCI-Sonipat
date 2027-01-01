@@ -355,7 +355,7 @@ function printReport({ activeTab, rmSelected, ipSelected, fgSelected, date, test
                        uplGrade, uplValues, fgDryer }) {
   const now      = new Date()
   const printTs  = now.toLocaleDateString('en-IN') + ' ' +
-                   now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+                   now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })
   const safeDate = date || now.toISOString().slice(0, 10)
 
   let sectionLabel = '', materialLabel = '', brand = ''
@@ -5336,11 +5336,11 @@ export default function QualityCheck({ user }) {
             { key: 'rinv',       label: 'Invoice No.',                            placeholder: 'e.g. INV-001', value: rmInvoiceNo,    onChange: setRmInvoiceNo },
             { key: 'rsupplier',  label: 'Supplier Name / आपूर्तिकर्ता का नाम',  value: rmSupplierName,        onChange: setRmSupplierName },
             { key: 'rbatch',     label: 'Batch No. / बैच नं.',                   placeholder: 'e.g. 3512',    value: rmBatchNo,       onChange: setRmBatchNo, onBlur: handleRmBatchBlur },
-            { key: 'rtime',      label: 'Time / समय',                            value: rmTime,                onChange: setRmTime, type: 'time' },
+            { key: 'rtime',      label: 'Time / समय',                            value: rmTime,                onChange: setRmTime, type: 'text', placeholder: 'e.g. 02:30 PM' },
           ] :
           activeTab === 'ip' ? [
             { key: 'ibatch', label: 'Batch No. / बैच नं.', placeholder: 'e.g. 3512',    value: ipBatchNo,   onChange: setIpBatchNo },
-            { key: 'itime',  label: 'Time / समय',          value: ipTime,               onChange: setIpTime, type: 'time' },
+            { key: 'itime',  label: 'Time / समय',          value: ipTime,               onChange: setIpTime, type: 'text', placeholder: 'e.g. 02:30 PM' },
           ] : [
             { key: 'fbatch',   label: 'Batch No. / बैच नं.',                 placeholder: 'e.g. 3512', value: fgBatchNo,   onChange: setFgBatchNo },
           ]

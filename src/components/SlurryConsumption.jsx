@@ -216,6 +216,7 @@ export default function SlurryConsumption() {
       }
     } catch { /* the insert below still runs; the note appears on the next check */ }
     const { error: err } = await supabase.from('slurry_consumption').insert([{
+      date: entryDate || null,
       rows: [{
         date:            entryDate,
         opening_bal:     parseFloat(form.opening_bal)     || null,

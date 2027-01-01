@@ -182,6 +182,10 @@ export default function SlurryOperator() {
 
   const uid = useUserId()
 
+  // Suppress localStorage-derived state from rendering until after hydration
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => { setMounted(true) }, [])
+
   // ── State ──
   const [form,   setForm,   clearFormDraft] = useDraft(`draft:${uid}:slurryop:form`,  emptyForm())
   const [saving, setSaving] = useState(false)
@@ -832,7 +836,7 @@ export default function SlurryOperator() {
                                 }
                               }}
                             />
-                            {ts && <span className="so-flow-ts-auto">{ts}</span>}
+                            {mounted && ts && <span className="so-flow-ts-auto">{ts}</span>}
                           </div>
                           {mill.flow_rates.length > 1 && (
                             <button type="button" className="so-flow-del-btn" onClick={() => removeFlowRate(mi, fi)}>✕</button>
@@ -980,7 +984,7 @@ export default function SlurryOperator() {
                           </select>
                         </td>
                         <td className="so-motor-ts">
-                          {ts
+                          {mounted && ts
                             ? <span className="so-ts-badge">{ts}</span>
                             : <span className="so-ts-empty">—</span>}
                         </td>

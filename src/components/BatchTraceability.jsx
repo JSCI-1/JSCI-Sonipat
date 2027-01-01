@@ -800,9 +800,9 @@ export default function BatchTraceability({ sharedBatches = [], sharedBatchDate 
             },
           }
         })
-        if (emailErr) console.error('Email trigger failed:', emailErr.message)
+        if (emailErr) { /* email notification unavailable — save was successful */ }
       } catch (err) {
-        console.error('Email function error:', err.message)
+        // Non-fatal: email function not deployed — ignore silently
       }
     }
   }

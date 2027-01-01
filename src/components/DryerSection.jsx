@@ -1,4 +1,4 @@
-'use client'
+﻿'use client'
 
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { computeDryerTotals } from '../utils/dryerTotals.js'
@@ -64,7 +64,7 @@ const applyEdit = (row) => row
 const mergeHistoryByTs = (a, b) => [...a, ...b]
 const buildEventsTrail = () => []
 const latestFieldEditIso = () => null
-const fmtIstTs = (ts) => ts ? new Date(ts).toLocaleTimeString('en-IN') : ''
+const fmtIstTs = (ts) => ts ? new Date(ts).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }) : ''
 const HISTORY_SCALAR_FIELDS = []
 
 
@@ -74,6 +74,16 @@ const TIME_SLOTS = [
   '16:00', '17:00', '18:00', '19:00', '20:00', '21:00', '22:00', '23:00',
   '00:00', '01:00', '02:00', '03:00', '04:00', '05:00', '06:00', '07:00',
 ]
+
+// Convert a TIME_SLOT value ('HH:00') to a 12-hour AM/PM display label.
+// The slot value itself never changes — only the label shown to the operator.
+function formatSlot(slot) {
+  const h24 = parseInt(slot.split(':')[0], 10)
+  if (isNaN(h24)) return slot
+  const suffix = h24 < 12 ? 'AM' : 'PM'
+  const h12 = h24 === 0 ? 12 : h24 > 12 ? h24 - 12 : h24
+  return `${h12} ${suffix}`
+}
 
 // Hours that belong to the DAY shift (08:00–19:00). Every other TIME_SLOT
 // (20:00–23:00 and 00:00–07:00) belongs to the NIGHT shift. Used to auto-pick a
@@ -1808,12 +1818,8 @@ function DryerForm({
           fd_blower_mr: form.fd_blower_mr,
 
           chamber_dp: form.ifbd_dp,
-          chamber_mr: form.ifbd_mr,
 
           fbd_pct_dp: form.fbd_pct_dp,
-          fbd_pct_mr: form.fbd_pct_mr,
-
-          batch_no: form.batch_no,
 
           calibration_due:
             form.calibration_due || null,
@@ -1835,27 +1841,16 @@ function DryerForm({
           // Each part: No. of Bags, Quantity (kg/bag), and Total (= bags × qty).
           fine_powder_bags:       numOrNull(form.fine_powder_bags),
           fine_powder_qty:        numOrNull(form.fine_powder_qty),
-          fine_powder:            numOrNull(form.fine_powder),
+          fine_powder_total:      numOrNull(form.fine_powder),
           crust_papadi_bags:      numOrNull(form.crust_papadi_bags),
           crust_papadi_qty:       numOrNull(form.crust_papadi_qty),
-          crust_papadi:           numOrNull(form.crust_papadi),
+          crust_papadi_total:     numOrNull(form.crust_papadi),
           startup_bags:           numOrNull(form.startup_bags),
           startup_qty:            numOrNull(form.startup_qty),
-          startup:                numOrNull(form.startup),
+          startup_total:          numOrNull(form.startup),
           packed_production_bags: numOrNull(form.packed_production_bags),
           packed_production_qty:  numOrNull(form.packed_production_qty),
-          packed_production:      numOrNull(form.packed_production),
-          // Startup / Packed Production split by bag size (auto from the hourly log).
-          ...AUTO_PROD_KEYS.reduce((acc, k) => ({
-            ...acc,
-            [`${k}_bags`]: numOrNull(form[`${k}_bags`]),
-            [`${k}_qty`]:  numOrNull(form[`${k}_qty`]),
-            [k]:           numOrNull(form[k]),
-          }), {}),
-
-          // Total Production of the Day = sum of the four parts (derived).
-          total_production: computeTotalProduction(form),
-
+          packed_production_total:numOrNull(form.packed_production),
           // Total Kg./Hour Production = sum of the 24 hourly Kg./Hour values.
           kg_per_hr_total: logTotals.kg,
 
@@ -2153,7 +2148,6 @@ function DryerForm({
             <input
               type="text"
               inputMode="text"
-              pattern="-?[0-9]*\.?[0-9]*"
               className={
                 (isTemperature ? 'dr-cell-input dr-temp-input' : 'dr-cell-input') +
                 ' dr-cell-proceeded-hidden'
@@ -2199,7 +2193,6 @@ function DryerForm({
           <input
             type="text"
             inputMode="text"
-            pattern="-?[0-9]*\.?[0-9]*"
             className={
               (isTemperature
                 ? 'dr-cell-input dr-temp-input'
@@ -2966,7 +2959,7 @@ function DryerForm({
                     {/* Time */}
 
                     <td className="dr-td-time">
-                      {slot}
+                      {formatSlot(slot)}
                     </td>
 
 
@@ -3279,7 +3272,6 @@ function DryerForm({
                 <input
                   type="text"
                   inputMode="text"
-                  pattern="-?[0-9]*\.?[0-9]*"
                   className="dr-input dr-input-sm"
                   placeholder="—"
                   value={form[b.dp]}
@@ -3298,7 +3290,6 @@ function DryerForm({
                 <input
                   type="text"
                   inputMode="text"
-                  pattern="-?[0-9]*\.?[0-9]*"
                   className="dr-input dr-input-sm"
                   placeholder="—"
                   value={form[b.mr]}
@@ -3527,7 +3518,6 @@ function DryerForm({
                   <input
                     type="text"
                     inputMode="decimal"
-                    pattern="[0-9]*\.?[0-9]*"
                     className="dr-prod-input"
                     placeholder="0"
                     aria-label={`${part.label} — No. of Bags`}
@@ -3541,7 +3531,6 @@ function DryerForm({
                   <input
                     type="text"
                     inputMode="decimal"
-                    pattern="[0-9]*\.?[0-9]*"
                     className="dr-prod-input"
                     placeholder="0"
                     aria-label={`${part.label} — Quantity (kg)`}

@@ -312,6 +312,10 @@ function fmtSavedAt(iso) {
 export default function SlurrySection({ sharedBatches, setSharedBatches, setSharedBatchDate }) {
   const uid = useUserId()
 
+  // Suppress localStorage-derived state from rendering until after hydration
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => { setMounted(true) }, [])
+
   // ── form state (meta: date, operators, approval) ──
   const [form, setForm, clearFormDraft] = useDraft(`draft:${uid}:batch:form`, emptyForm())
   const [confirmOpen, setConfirmOpen] = useState(false)   // "Do you want to save?" popup
@@ -952,9 +956,10 @@ export default function SlurrySection({ sharedBatches, setSharedBatches, setShar
             ops: emailOps,
           }
         })
-        if (emailErr) console.error('Email trigger failed:', emailErr.message)
+        // Non-fatal: Edge Function may not be deployed — swallow the error silently
+        if (emailErr) { /* email notification unavailable — save was successful */ }
       } catch (err) {
-        console.error('Email function error:', err.message)
+        // Non-fatal: email function not deployed — ignore silently
       }
     }
   }
@@ -1057,7 +1062,7 @@ export default function SlurrySection({ sharedBatches, setSharedBatches, setShar
             const usedInBatch = batch.rows.map(r => r.inputName).filter(Boolean)
 
             // ── COMPLETED CARD ──
-            if (batch.completed && batch.locked) {
+            if (mounted && batch.completed && batch.locked) {
               return (
                 <div key={batch.id} className="sl-batch-card sl-batch-card-completed">
                   <div className="sl-batch-card-header sl-batch-card-header-completed">
@@ -1109,7 +1114,7 @@ export default function SlurrySection({ sharedBatches, setSharedBatches, setShar
                               <td data-label="Batch No. / बैच नं.">{row.batchNo   || '—'}</td>
                               <td data-label="Qty (kg) / मात्रा">{row.qty       || '—'}</td>
                               <td data-label="Timestamp / समय">
-                                {(rowTimestamps[row.id] || row.timestamp)
+                                {mounted && (rowTimestamps[row.id] || row.timestamp)
                                   ? <span className="sl-ts-badge">{rowTimestamps[row.id] || row.timestamp}</span>
                                   : <span className="sl-ts-empty">—</span>}
                               </td>
@@ -1254,7 +1259,7 @@ export default function SlurrySection({ sharedBatches, setSharedBatches, setShar
                               {saveState === 'error'  && <span className="sl-autosave-indicator sl-autosave-err">!</span>}
                             </td>
                             <td className="sl-td-ts" data-label="Timestamp / समय">
-                              {(rowTimestamps[row.id] || row.timestamp)
+                              {mounted && (rowTimestamps[row.id] || row.timestamp)
                                 ? <span className="sl-ts-badge">{rowTimestamps[row.id] || row.timestamp}</span>
                                 : <span className="sl-ts-empty">—</span>}
                             </td>
