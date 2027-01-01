@@ -30,6 +30,20 @@ const TIME_SLOTS = [
   '1:30', '2:30', '3:30', '4:30', '5:30', '6:30',
 ]
 
+const LOG_FIELDS_15L = [
+  'temp_in',
+  'temp_out',
+  'oil_press_in',
+  'oil_press_out',
+  'oil_press_level',
+  'temp_exhaust',
+  'feed_freq',
+  'bed_clean_start',
+  'bed_clean_stop',
+  'ash_clinker_wt',
+  'coil_clean_time',
+]
+
 const LOG_FIELDS_10L = [
   'temp_in',
   'temp_out',
@@ -44,22 +58,8 @@ const LOG_FIELDS_10L = [
   'coil_clean_time',
 ]
 
-const LOG_FIELDS_6L = [
-  'temp_in',
-  'temp_out',
-  'oil_press_in',
-  'oil_press_out',
-  'oil_press_level',
-  'temp_exhaust',
-  'feed_freq',
-  'bed_clean_start',
-  'bed_clean_stop',
-  'ash_clinker_wt',
-  'coil_clean_time',
-]
-
 // Both variants share the same fields — just labelled differently
-const LOG_FIELDS = LOG_FIELDS_10L
+const LOG_FIELDS = LOG_FIELDS_15L
 
 const MOTORS = [
   { id: 1, name: 'ID Blower', hp: 15 },
@@ -72,14 +72,162 @@ const MOTORS = [
 
 function emptyRow() {
   return {
-    ...Object.fromEntries(LOG_FIELDS_10L.map(f => [f, ''])),
+    ...Object.fromEntries(LOG_FIELDS_15L.map(f => [f, ''])),
     // Per-field entry/update timestamps for THIS hourly row (ISO), keyed by
     // field name. Populated as the operator types each cell.
     field_ts: {},
     timestamp: '',
     operator: '',
     saved: false,
+    
+    // Edit history tracking
+    __ts: {},        // Current field entry times {fieldName: ISO}
+    __hist: {},      // Edit history {fieldName: [{v, ts}, ...]}
+    __events: [],    // Save/edit events [{type, ts}, ...]
+    __baselineValues: {},  // Snapshot of field values when edit started
+    editing: false,  // Track if row is in edit mode
   }
+}
+
+// ── History helper functions ────────────────────────────────────────────────────────
+
+function coerceHistory(values) {
+  const v = (values && typeof values === 'object') ? { ...values } : {}
+  v.__ts = (v.__ts && typeof v.__ts === 'object') ? v.__ts : {}
+  v.__hist = (v.__hist && typeof v.__hist === 'object') ? v.__hist : {}
+  v.__events = Array.isArray(v.__events) ? v.__events : []
+  v.editing = v.editing === true
+  return v
+}
+
+function trimStr(x) {
+  return (x === null || x === undefined ? '' : String(x)).trim()
+}
+
+function computeRowDiff(baseValues, nextRow) {
+  const base = (baseValues && typeof baseValues === 'object') ? baseValues : {}
+  const next = (nextRow && typeof nextRow === 'object') ? nextRow : {}
+  const changed = new Set()
+
+  LOG_FIELDS_15L.forEach(f => {
+    if (trimStr(base[f]) !== trimStr(next[f])) changed.add(f)
+  })
+
+  return changed
+}
+
+function rowSeedIsoFor(values, commitIso) {
+  if (values.__ts && typeof values.__ts === 'object') {
+    const isos = Object.values(values.__ts).filter(s => typeof s === 'string' && s)
+    if (isos.length) {
+      return isos.slice().sort()[0]
+    }
+  }
+  return commitIso
+}
+
+function seedLegacyHistory(values, commitIso, changedFields) {
+  const v = coerceHistory(values)
+  const seedIso = rowSeedIsoFor(v, commitIso)
+
+  if (!v.__events.length) {
+    v.__events = [{ type: 'save', ts: seedIso }]
+  }
+
+  const tsMap = v.__ts || {}
+  const fields = changedFields ? Array.from(changedFields) : []
+  if (fields.length) {
+    const hist = { ...v.__hist }
+    fields.forEach(f => {
+      const existing = hist[f]
+      if (Array.isArray(existing) && existing.length) return
+      const oldVal = v[f] === undefined ? '' : v[f]
+      hist[f] = [{ v: oldVal, ts: (typeof tsMap[f] === 'string' && tsMap[f]) ? tsMap[f] : seedIso }]
+    })
+    v.__hist = hist
+  }
+
+  return v
+}
+
+function applyEdit(values, changedFields, commitIso) {
+  const v = coerceHistory(values)
+  const fields = Array.from(changedFields || [])
+
+  const ts = { ...(v.__ts || {}) }
+  const hist = { ...(v.__hist || {}) }
+
+  fields.forEach(f => {
+    // Set current field timestamp to commit time (when user saved)
+    ts[f] = commitIso
+    
+    // Get the CURRENT value from the row
+    const currentVal = v[f] === undefined ? '' : v[f]
+    
+    // Create history entry with current value and commit time
+    const arr = Array.isArray(hist[f]) ? hist[f].slice() : []
+    arr.push({ v: currentVal, ts: commitIso })
+    hist[f] = arr
+  })
+
+  v.__ts = ts
+  v.__hist = hist
+  
+  // Add edit event
+  if (v.__events && Array.isArray(v.__events)) {
+    v.__events = v.__events.concat([{ type: 'edit', ts: commitIso }])
+  }
+
+  return v
+}
+
+function fmtIstTs(iso) {
+  if (typeof iso !== 'string' || !iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toLocaleTimeString('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: true,
+    timeZone: 'Asia/Kolkata',
+  })
+}
+
+function buildEventsTrail(events) {
+  const arr = Array.isArray(events) ? events : []
+  if (!arr.length) return ''
+  
+  const sortByTs = arr.slice().sort((a, b) => {
+    const ta = a && a.ts ? String(a.ts) : ''
+    const tb = b && b.ts ? String(b.ts) : ''
+    if (ta < tb) return -1
+    if (ta > tb) return 1
+    return 0
+  })
+  
+  const parts = sortByTs.map(e => {
+    const label = e && e.type === 'edit' ? 'Edited' : 'Original'
+    return label + ': ' + fmtIstTs(e && e.ts)
+  })
+  return parts.join(' / ')
+}
+
+function hasFieldHistory(row, field) {
+  const h = row && row.__hist
+  if (!h || typeof h !== 'object') return false
+  const arr = h[field]
+  // Show history ONLY if there are 2+ entries (original + at least 1 edit)
+  // Don't show for newly saved rows with just 1 entry
+  return Array.isArray(arr) && arr.length >= 2
+}
+
+function latestFieldEditIso(hist, field) {
+  const arr = hist && hist[field]
+  // Return timestamp only if there are 2+ entries (meaning it was edited)
+  if (!Array.isArray(arr) || arr.length < 2) return null
+  const last = arr[arr.length - 1]
+  return (last && last.ts) || null
 }
 
 function emptyMotorEntry() {
@@ -94,7 +242,6 @@ function emptyMotorEntry() {
 // hh:mm:ss AM/PM in IST (display only — the authoritative save moment is the
 // server-side saved_at / created_at captured by Supabase on the actual save).
 function stamp12hr() {
-  if (typeof window === 'undefined') return '00:00:00 AM' // Default for SSR
   return new Date().toLocaleTimeString('en-IN', {
     hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true,
     timeZone: 'Asia/Kolkata',
@@ -146,8 +293,8 @@ const HEADER_SHARE_KEYS = [
 function buildHeaderBlob(form) {
   const blob = {}
   HEADER_SHARE_KEYS.forEach(k => { blob[k] = form[k] ?? '' })
+  blob.summary_15l = form.summary_15l || {}
   blob.summary_10l = form.summary_10l || {}
-  blob.summary_6l = form.summary_6l || {}
   blob.field_ts = form.field_ts || {}
   return blob
 }
@@ -180,21 +327,18 @@ function motorHasData(mf) {
 // Stable per-fill draft key so each per-row hourly Save for THIS job card
 // groups together and can be associated with the job card id at submit time.
 function newDraftKey() {
-  if (typeof window === 'undefined') return 'tjc-ssr-default' // Default for SSR
-  const rnd = (typeof crypto !== 'undefined' && crypto.randomUUID)
-    ? crypto.randomUUID()
-    : `${Date.now()}-${Math.random().toString(36).slice(2)}`
-  return `tjc-${rnd}`
+  return `tjc-${Math.random().toString(36).slice(2)}`
 }
 
 function emptyForm() {
   return {
     // Stable grouping key for per-row hourly saves of THIS job card fill.
-    draft_key: newDraftKey(),
+    // Will be generated in useEffect to avoid prerender issues
+    draft_key: '',
 
     // Per-field entry/update timestamps (ISO). Keyed by the same field keys the
-    // sheet uses: top-level keys, plus flattened summary keys '10l.<sub>' /
-    // '6l.<sub>'. A field's time is set the first time it gets a non-empty
+    // sheet uses: top-level keys, plus flattened summary keys '15l.<sub>' /
+    // '10l.<sub>'. A field's time is set the first time it gets a non-empty
     // value and refreshed whenever its value changes; cleared if emptied.
     field_ts: {},
 
@@ -217,9 +361,21 @@ function emptyForm() {
     bugass_charged: '',
     diesel_charged: '',
 
-    log_variant: '10L',
+    log_variant: '15L',
 
     // Summary fields — separate per variant
+    summary_15l: {
+      outlet_set_temp: '',
+      expansion_tank_level: '',
+      type_of_fuel: '',
+      qty_fuel_used: '',
+      date_of_last_boiler_cleaning: '',
+      total_running_hrs: '',
+      consumption_per_hr: '',
+      total_consumption: '',
+      total_clinker_wt: '',
+      dryer_in_use: '',
+    },
     summary_10l: {
       outlet_set_temp: '',
       expansion_tank_level: '',
@@ -229,46 +385,25 @@ function emptyForm() {
       total_running_hrs: '',
       consumption_per_hr: '',
       total_consumption: '',
-      dryer_in_use: '',
-    },
-    summary_6l: {
-      outlet_set_temp: '',
-      expansion_tank_level: '',
-      type_of_fuel: '',
-      qty_fuel_used: '',
-      date_of_last_boiler_cleaning: '',
-      total_running_hrs: '',
-      consumption_per_hr: '',
-      total_consumption: '',
+      total_clinker_wt: '',
       dryer_in_use: '',
     },
 
-    rows_10l: TIME_SLOTS.map(() => emptyRow()),
-    rows_6l:  TIME_SLOTS.map(() => emptyRow()),
+    rows_15l: TIME_SLOTS.map(() => emptyRow()),
+    rows_10l:  TIME_SLOTS.map(() => emptyRow()),
 
     remarks: '',
   }
 }
 
 function emptyMotorForm() {
-  if (typeof window === 'undefined') {
-    return {
-      running_date: '2024-01-01',
-      checked_by: '',
-      remark: '',
-      motor_variant: '10L',
-      motors_10l: [],
-      motors_6l: [],
-    }
-  }
-  const today = new Date().toISOString().slice(0, 10)
   return {
-    running_date: today,
+    running_date: '',
     checked_by: '',
     remark: '',
-    motor_variant: '10L',
-    motors_10l: MOTORS.map(() => emptyMotorEntry()),
-    motors_6l:  MOTORS.map(() => emptyMotorEntry()),
+    motor_variant: '15L',
+    motors_15l: MOTORS.map(() => emptyMotorEntry()),
+    motors_10l:  MOTORS.map(() => emptyMotorEntry()),
   }
 }
 
@@ -283,20 +418,252 @@ export default function ThermpackJobCard() {
   const [savedMain, setSavedMain] = useState(false)
   const [savedMotor, setSavedMotor] = useState(false)
   const [error, setError] = useState('')
+  const [isHydrated, setIsHydrated] = useState(false)
+  
+  // Date lock states for Job Card
+  const [existingSaveForJobCard, setExistingSaveForJobCard] = useState(false)
+  const [savedJobCardInfo, setSavedJobCardInfo] = useState(null) // { date, timestamp }
+  
+  // Date lock states for Motor Status
+  const [existingSaveForMotor, setExistingSaveForMotor] = useState(false)
+  const [savedMotorInfo, setSavedMotorInfo] = useState(null) // { date, timestamp }
+  
+  // Time picker state
+  const [timePickerOpen, setTimePickerOpen] = useState(false)
+  const [timePickerTarget, setTimePickerTarget] = useState(null) // {rowIdx, field}
+  const [tempHour, setTempHour] = useState('12')
+  const [tempMinute, setTempMinute] = useState('00')
+  const [tempAmPm, setTempAmPm] = useState('AM')
+  
+  // Confirmation modal state
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [confirmAction, setConfirmAction] = useState(null) // 'save_job', 'save_motor', 'reset_job'
+  const [confirmTitle, setConfirmTitle] = useState('')
+  const [confirmMessage, setConfirmMessage] = useState('')
 
   // A restored older draft may lack draft_key — ensure one exists so per-row
   // hourly saves can group and later associate with the job card.
   React.useEffect(() => {
+    setIsHydrated(true)
+    
+    // Generate draft_key on client only (avoid prerender issues)
     if (!form.draft_key) {
-      setForm(prev => (prev.draft_key ? prev : { ...prev, draft_key: newDraftKey() }))
+      setForm(prev => ({ ...prev, draft_key: newDraftKey() }))
     }
+    
     // Default the job card Operator field to the logged-in user's name.
     const name = loggedInUserName()
     if (name) {
       setForm(prev => (prev.operator ? prev : { ...prev, operator: name }))
     }
+
+    // Set running_date to today for motor form (avoid prerender blocking)
+    if (!motorForm.running_date) {
+      const today = new Date().toISOString().slice(0, 10)
+      setMotorForm(prev => ({ ...prev, running_date: today }))
+    }
+
+    // Ensure motor form always has properly initialized motor arrays
+    if (!motorForm.motors_15l || !Array.isArray(motorForm.motors_15l) || motorForm.motors_15l.length === 0) {
+      setMotorForm(prev => ({
+        ...prev,
+        motors_15l: MOTORS.map(() => emptyMotorEntry())
+      }))
+    }
+    if (!motorForm.motors_10l || !Array.isArray(motorForm.motors_10l) || motorForm.motors_10l.length === 0) {
+      setMotorForm(prev => ({
+        ...prev,
+        motors_10l: MOTORS.map(() => emptyMotorEntry())
+      }))
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // Track previous date to detect actual date changes (not just typing in other fields)
+  const prevDateRef = React.useRef(null)
+  
+  // ── Handle date changes: clear local form and load draft for new date ──
+  // ONLY triggers when date actually changes from one value to another.
+  // Prevents repeatedly calling prefill while user is typing in the same date.
+  React.useEffect(() => {
+    if (!supabaseReady || !supabase || !form.date) return
+    if (Date.now() < suppressJobcardUntil.current) return
+
+    // Only run if date actually changed from previous value
+    if (prevDateRef.current !== form.date) {
+      prevDateRef.current = form.date
+      prefillHeader.current()
+      mergeSharedHours.current(true)  // forceReset=true to clear rows on new date
+    }
+  }, [form.date, form.log_variant])
+
+  // Track previous date for existing save checks
+  const prevCheckedDateRef = React.useRef(null)
+  const prevCheckedMotorDateRef = React.useRef(null)
+
+  // Check for existing Job Card saves for the selected date
+  React.useEffect(() => {
+    if (!supabaseReady || !supabase) {
+      console.log('Supabase not ready, skipping check')
+      return
+    }
+    
+    if (!form.date) {
+      // Only clear if we previously had a date (actual change to empty)
+      if (prevCheckedDateRef.current !== null) {
+        console.log('Date became empty, clearing banner')
+        setExistingSaveForJobCard(false)
+        setSavedJobCardInfo(null)
+        prevCheckedDateRef.current = null
+      }
+      return
+    }
+
+    // Only check if date actually changed
+    if (prevCheckedDateRef.current === form.date) {
+      console.log('Date unchanged, skipping check for:', form.date)
+      return
+    }
+
+    console.log('Date changed to:', form.date, 'Running check...')
+    prevCheckedDateRef.current = form.date
+    let isMounted = true
+    const currentDate = form.date  // Capture current date in closure
+
+    const checkExistingJobCard = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('thermopack_job_cards')
+          .select('id, created_at')
+          .eq('date', currentDate)
+          .limit(1)
+          .single()
+
+        if (!isMounted) {
+          console.log('Component unmounted, not updating state')
+          return
+        }
+
+        if (error && error.code !== 'PGRST116') {
+          // PGRST116 = no rows found (expected when no save exists)
+          console.warn('Error checking existing job card:', error.message)
+          setExistingSaveForJobCard(false)
+          setSavedJobCardInfo(null)
+          return
+        }
+
+        if (data) {
+          // Record exists for this date - KEEP the banner showing indefinitely
+          console.log('Found existing save for date:', currentDate, 'Setting banner to TRUE')
+          setExistingSaveForJobCard(true)
+          setSavedJobCardInfo({
+            date: currentDate,
+            timestamp: data.created_at
+          })
+        } else {
+          // No record for this date
+          console.log('No existing save for date:', currentDate, 'Setting banner to FALSE')
+          setExistingSaveForJobCard(false)
+          setSavedJobCardInfo(null)
+        }
+      } catch (err) {
+        if (isMounted) {
+          console.error('Unexpected error checking job card:', err)
+          setExistingSaveForJobCard(false)
+          setSavedJobCardInfo(null)
+        }
+      }
+    }
+
+    checkExistingJobCard()
+
+    return () => {
+      console.log('Cleanup for date check:', currentDate)
+      isMounted = false
+    }
+  }, [form.date])  // ONLY depend on form.date
+
+  // Check for existing Motor Status saves for the selected running date
+  React.useEffect(() => {
+    if (!supabaseReady || !supabase) {
+      console.log('Supabase not ready, skipping motor check')
+      return
+    }
+    
+    if (!motorForm.running_date) {
+      // Only clear if we previously had a date (actual change to empty)
+      if (prevCheckedMotorDateRef.current !== null) {
+        console.log('Motor date became empty, clearing banner')
+        setExistingSaveForMotor(false)
+        setSavedMotorInfo(null)
+        prevCheckedMotorDateRef.current = null
+      }
+      return
+    }
+
+    // Only check if date actually changed
+    if (prevCheckedMotorDateRef.current === motorForm.running_date) {
+      console.log('Motor date unchanged, skipping check for:', motorForm.running_date)
+      return
+    }
+
+    console.log('Motor date changed to:', motorForm.running_date, 'Running check...')
+    prevCheckedMotorDateRef.current = motorForm.running_date
+    let isMounted = true
+    const currentDate = motorForm.running_date  // Capture current date in closure
+
+    const checkExistingMotor = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('motor_amp_status')
+          .select('id, created_at')
+          .eq('running_date', currentDate)
+          .limit(1)
+          .single()
+
+        if (!isMounted) {
+          console.log('Component unmounted, not updating motor state')
+          return
+        }
+
+        if (error && error.code !== 'PGRST116') {
+          // PGRST116 = no rows found (expected when no save exists)
+          console.warn('Error checking existing motor save:', error.message)
+          setExistingSaveForMotor(false)
+          setSavedMotorInfo(null)
+          return
+        }
+
+        if (data) {
+          // Record exists for this date - KEEP the banner showing indefinitely
+          console.log('Found existing motor save for date:', currentDate, 'Setting banner to TRUE')
+          setExistingSaveForMotor(true)
+          setSavedMotorInfo({
+            date: currentDate,
+            timestamp: data.created_at
+          })
+        } else {
+          // No record for this date
+          console.log('No existing motor save for date:', currentDate, 'Setting banner to FALSE')
+          setExistingSaveForMotor(false)
+          setSavedMotorInfo(null)
+        }
+      } catch (err) {
+        if (isMounted) {
+          console.error('Unexpected error checking motor save:', err)
+          setExistingSaveForMotor(false)
+          setSavedMotorInfo(null)
+        }
+      }
+    }
+
+    checkExistingMotor()
+
+    return () => {
+      console.log('Cleanup for motor date check:', currentDate)
+      isMounted = false
+    }
+  }, [motorForm.running_date])
 
   // Auto-dismiss the "Saved" confirmations after a few seconds so they don't
   // linger on screen.
@@ -367,23 +734,16 @@ export default function ThermpackJobCard() {
     form.summary_10l, form.summary_6l,
   ])
 
-  // ── Shift handover: prefill the job-card HEADER from a saved card ──
-  // When operator 2 (next shift) selects the SAME date as a job card operator 1
-  // already saved, show everything operator 1 filled (operator, helpers, time
-  // in/out, stock, fuel, summary, remarks). Reads the most recent saved
-  // thermopack_job_cards row for that date and fills ONLY fields the current
-  // operator has left empty — never overwriting what operator 2 is typing.
+  // ── Shift handover: prefill the job-card HEADER from a shared draft ──
+  // When date/variant changes, check if a shared working draft exists for that
+  // (date, variant). If it does, fill the form with it. If NOT, clear all fields
+  // (don't carry over data from the previous date).
   const prefillHeader = React.useRef(null)
   prefillHeader.current = async () => {
     if (!supabaseReady || !supabase) return
-    if (Date.now() < suppressJobcardUntil.current) return   // just submitted — don't refill
+    if (Date.now() < suppressJobcardUntil.current) return
     if (!form.date) return
 
-    // Prefill ONLY from the SHARED WORKING draft (keyed by date, variant),
-    // which exists while a card is in progress. We do NOT fall back to the
-    // permanent thermopack_job_cards record: once the operator clicks Save Job
-    // Card, the working draft is DELETED, so a saved/submitted card never
-    // re-appears in the form (it lives only in Supabase + the Google Sheet).
     let card = null
     try {
       const d = await supabase
@@ -396,9 +756,56 @@ export default function ThermpackJobCard() {
         card = d.data.header
       }
     } catch { return }
-    if (!card) return
 
-    // Fill only EMPTY scalar header fields from the saved card.
+    // Key change: if NO draft found for this date, clear all header fields
+    // (don't let data from previous date linger)
+    if (!card) {
+      // No shared draft for this new date — start fresh
+      setForm(prev => ({
+        ...prev,
+        // Keep date, variant, draft_key, but clear everything else
+        shift: '',
+        operator: loggedInUserName() || '',
+        helper1: '',
+        helper2: '',
+        helper3: '',
+        time_in: '',
+        time_out: '',
+        coal_date: '',
+        coal_qty: '',
+        bugass_date: '',
+        bugass_qty: '',
+        coal_charged: '',
+        bugass_charged: '',
+        diesel_charged: '',
+        remarks: '',
+        summary_15l: {
+          outlet_set_temp: '',
+          expansion_tank_level: '',
+          type_of_fuel: '',
+          qty_fuel_used: '',
+          date_of_last_boiler_cleaning: '',
+          total_running_hrs: '',
+          consumption_per_hr: '',
+          total_consumption: '',
+          dryer_in_use: '',
+        },
+        summary_10l: {
+          outlet_set_temp: '',
+          expansion_tank_level: '',
+          type_of_fuel: '',
+          qty_fuel_used: '',
+          date_of_last_boiler_cleaning: '',
+          total_running_hrs: '',
+          consumption_per_hr: '',
+          total_consumption: '',
+          dryer_in_use: '',
+        },
+      }))
+      return
+    }
+
+    // If draft EXISTS, fill ONLY empty fields from it
     const scalarKeys = [
       'shift', 'operator', 'helper1', 'helper2', 'helper3', 'time_in', 'time_out',
       'coal_date', 'coal_qty', 'bugass_date', 'bugass_qty',
@@ -417,8 +824,8 @@ export default function ThermpackJobCard() {
         }
       })
 
-      // Summary objects (10L / 6L): fill only sub-fields the operator left empty.
-      ;['summary_10l', 'summary_6l'].forEach(sk => {
+      // Summary objects: fill only empty sub-fields
+      ;['summary_15l', 'summary_10l'].forEach(sk => {
         const savedSummary = card[sk]
         if (!savedSummary || typeof savedSummary !== 'object') return
         const merged = { ...prev[sk] }
@@ -434,8 +841,6 @@ export default function ThermpackJobCard() {
         if (summaryChanged) { next[sk] = merged; changed = true }
       })
 
-      // Carry over the saved per-field timestamps for any field we just filled,
-      // so the sheet keeps operator 1's original entry times (not overwritten).
       if (card.field_ts && typeof card.field_ts === 'object') {
         next.field_ts = { ...(card.field_ts || {}), ...(prev.field_ts || {}) }
         changed = true
@@ -447,9 +852,8 @@ export default function ThermpackJobCard() {
 
   React.useEffect(() => {
     if (!supabaseReady || !supabase) return
-    prefillHeader.current()
-    // Poll so an operator who opens the same date+variant sees header updates
-    // the other operator makes, without a manual refresh.
+    // Poll for other operators' updates (collaborative editing)
+    // But don't call on mount — only on interval
     const id = setInterval(() => prefillHeader.current(), 15000)
     const onVisible = () => {
       if (document.visibilityState === 'visible') prefillHeader.current()
@@ -520,7 +924,7 @@ export default function ThermpackJobCard() {
     } catch { return }
     if (!blob || typeof blob !== 'object') return
 
-    const varKey = motorForm.motor_variant === '10L' ? 'motors_10l' : 'motors_6l'
+    const varKey = motorForm.motor_variant === '10L' ? 'motors_10l' : 'motors_15l'
     const savedRows = blob[varKey] || []
 
     setMotorForm(prev => {
@@ -565,19 +969,19 @@ export default function ThermpackJobCard() {
   }, [motorForm.running_date, motorForm.motor_variant])
 
   // ── Shared hourly log across operators ──────────────────────
-  // There are multiple Thermopack operators. The hourly draft is shared by
-  // (log_date, variant, hour), so an hour one operator saves appears for the
-  // others. This pulls every saved hour for the current (date, variant) and
-  // fills ONLY empty local slots — a row the current operator is editing (has
-  // any data) is never overwritten. Runs on mount/date/variant change and on a
-  // 15s poll so new saves from other operators appear without a refresh.
+  // Load saved hourly rows from Supabase and merge with local edits.
+  // ONLY clear all rows when switching to a completely NEW date with no data.
+  // Don't clear rows during polling - just merge in remote updates.
   const mergeSharedHours = React.useRef(null)
-  mergeSharedHours.current = async () => {
+  const isFirstMergeForDate = React.useRef({})  // Track if this is first load for a date
+  
+  mergeSharedHours.current = async (forceReset = false) => {
     if (!supabaseReady || !supabase) return
-    if (Date.now() < suppressJobcardUntil.current) return   // just submitted — don't refill
+    if (Date.now() < suppressJobcardUntil.current) return
     const logDate = form.date || new Date().toISOString().slice(0, 10)
     const variant = form.log_variant
-    const rowsKey = variant === '10L' ? 'rows_10l' : 'rows_6l'
+    const rowsKey = variant === '15L' ? 'rows_15l' : 'rows_10l'
+    const dateKey = `${logDate}:${variant}`
 
     let data = null
     try {
@@ -592,26 +996,47 @@ export default function ThermpackJobCard() {
     } catch {
       return
     }
-    if (!data) return
+
+    // ONLY clear all rows on first load for this date if NO data exists
+    // Don't clear on subsequent polls - just merge in remote updates
+    if (forceReset && (!data || data.length === 0)) {
+      setForm(prev => ({
+        ...prev,
+        rows_15l: TIME_SLOTS.map(() => emptyRow()),
+        rows_10l: TIME_SLOTS.map(() => emptyRow()),
+      }))
+      isFirstMergeForDate.current[dateKey] = true
+      return
+    }
+
+    // Mark this date as processed
+    isFirstMergeForDate.current[dateKey] = true
+
+    // If no remote data, just keep local rows as-is (don't wipe them)
+    if (!data || data.length === 0) {
+      return
+    }
 
     const byHour = {}
     data.forEach(r => { byHour[r.hour] = r })
 
     const rowHasData = (r) =>
-      !!r && LOG_FIELDS_10L.some(f => String(r[f] ?? '').trim() !== '')
+      !!r && LOG_FIELDS_15L.some(f => String(r[f] ?? '').trim() !== '')
 
     setForm(prev => {
       let changed = false
       const nextRows = TIME_SLOTS.map((slot, idx) => {
         const local = prev[rowsKey][idx]
-        if (rowHasData(local)) return local   // keep in-progress / own edits
+        // Keep user's current edits (don't overwrite rows with data)
+        if (rowHasData(local)) return local
         const remote = byHour[slot]
+        // If remote has data, use it; otherwise keep local (don't clear to empty)
         if (!remote) return local
         const v = remote.values || {}
         changed = true
         return {
           ...emptyRow(),
-          ...Object.fromEntries(LOG_FIELDS_10L.map(f => [f, v[f] ?? ''])),
+          ...Object.fromEntries(LOG_FIELDS_15L.map(f => [f, v[f] ?? ''])),
           field_ts: (v.__ts && typeof v.__ts === 'object') ? v.__ts : {},
           operator: remote.operator || '',
           timestamp: stamp12hr(),
@@ -625,7 +1050,8 @@ export default function ThermpackJobCard() {
 
   React.useEffect(() => {
     if (!supabaseReady || !supabase) return
-    mergeSharedHours.current()
+    // Poll for other operators' updates (collaborative editing)
+    // But don't call on mount — only on interval
     const id = setInterval(() => mergeSharedHours.current(), 15000)
     const onVisible = () => {
       if (document.visibilityState === 'visible') mergeSharedHours.current()
@@ -637,6 +1063,18 @@ export default function ThermpackJobCard() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form.date, form.log_variant])
+
+  // Disable mousewheel scroll on ALL number inputs
+  React.useEffect(() => {
+    const handleWheel = (e) => {
+      if (e.target.type === 'number') {
+        e.preventDefault()
+      }
+    }
+    
+    document.addEventListener('wheel', handleWheel, { passive: false })
+    return () => document.removeEventListener('wheel', handleWheel)
+  }, [])
 
   const set = (name, value) =>
     setForm(prev => ({
@@ -655,13 +1093,11 @@ export default function ThermpackJobCard() {
   }
 
   // setRow targets the currently active variant's rows. Each field keeps its
-  // OWN entry/update timestamp in the row's field_ts map (set when the value
-  // changes to non-empty, preserved when unchanged), so the sheet can show the
-  // time the operator entered THAT field — not one shared row-save time.
+  // OWN entry/update timestamp in __ts map (set when value changes to non-empty).
   const setRow = (i, field, value) => {
-    const key = form.log_variant === '10L'
-      ? 'rows_10l'
-      : 'rows_6l'
+    const key = form.log_variant === '15L'
+      ? 'rows_15l'
+      : 'rows_10l'
 
     setForm(prev => ({
       ...prev,
@@ -671,20 +1107,68 @@ export default function ThermpackJobCard() {
               ...r,
               [field]: value,
               field_ts: stampFieldTs(r.field_ts, field, r[field], value),
+              // Track __ts (current field entry time in ISO)
+              __ts: {
+                ...(r.__ts || {}),
+                [field]: (value && String(value).trim()) ? new Date().toISOString() : undefined
+              },
             }
           : r
       ),
     }))
   }
 
-  // Save a SINGLE hourly row to Supabase (thermopack_hourly_draft). Only this
-  // row is persisted and stamped; other unsaved rows stay unsaved. The server
-  // captures the authoritative save moment in saved_at; the displayed badge is
-  // the hh:mm:ss IST time. Re-saving the same (draft_key, variant, hour) is an
-  // UPSERT (single row, last write wins) — no duplicates.
+  // Start editing a saved row - unlock it and set editing mode
+  const startEditRow = (i) => {
+    const key = form.log_variant === '15L' ? 'rows_15l' : 'rows_10l'
+    
+    // Store the saved state so we can track what changed
+    const row = form[key][i]
+    const commitIso = new Date().toISOString()
+    
+    setForm(prev => ({
+      ...prev,
+      [key]: prev[key].map((r, idx) =>
+        idx === i
+          ? {
+              ...r,
+              editing: true,
+              // Keep saved: true so we can detect this is a re-save
+              __baselineValues: { // Store the saved values to detect changes
+                ...Object.fromEntries(LOG_FIELDS_15L.map(f => [f, r[f] ?? '']))
+              },
+              // Start tracking this edit in events
+              __events: Array.isArray(r.__events) ? r.__events : [],
+            }
+          : r
+      ),
+    }))
+  }
+
+  // Cancel edit and revert to saved state
+  const cancelEditRow = (i) => {
+    const key = form.log_variant === '15L' ? 'rows_15l' : 'rows_10l'
+    
+    setForm(prev => ({
+      ...prev,
+      [key]: prev[key].map((r, idx) =>
+        idx === i
+          ? {
+              ...r,
+              editing: false,
+              saved: true,  // Go back to saved/locked
+            }
+          : r
+      ),
+    }))
+  }
+
+  // Save a SINGLE hourly row to Supabase (thermopack_hourly_draft). 
+  // On first save: seed history. On edit save: apply edit history.
   async function saveRow(i) {
-    const key = form.log_variant === '10L' ? 'rows_10l' : 'rows_6l'
-    if (form[key][i].saved) return   // already saved — no re-stamp
+    const key = form.log_variant === '15L' ? 'rows_15l' : 'rows_10l'
+    const currentRow = form[key][i]
+    const isResave = currentRow.saved && currentRow.editing
 
     if (!supabaseReady) {
       setError('Supabase not configured.')
@@ -694,24 +1178,71 @@ export default function ThermpackJobCard() {
     const variant = form.log_variant
     const slot = TIME_SLOTS[i]
     const draftKey = form.draft_key || newDraftKey()
-    const rowData = form[key][i]
+    const commitIso = new Date().toISOString()
 
-    // Only persist the measurement fields (never the client saved/timestamp).
+    // Build values object with all fields
     const values = Object.fromEntries(
-      LOG_FIELDS_10L.map(f => [f, rowData[f] ?? ''])
+      LOG_FIELDS_15L.map(f => [f, currentRow[f] ?? ''])
     )
-    // Carry the per-field entry timestamps inside values under '__ts' so the
-    // sheet shows the time each cell was entered (not the row-save time). No
-    // schema change needed — values is already jsonb.
-    values.__ts = { ...(rowData.field_ts || {}) }
+    
+    // Track edit history
+    let enhancedValues = coerceHistory(currentRow)
+    
+    if (isResave) {
+      // This is a re-save after edit — detect what changed from baseline
+      const baseline = currentRow.__baselineValues || {}
+      const hist = { ...(enhancedValues.__hist || {}) }
+      
+      LOG_FIELDS_15L.forEach(f => {
+        const oldVal = String(baseline[f] ?? '').trim()
+        const newVal = String(currentRow[f] ?? '').trim()
+        
+        // If value changed, add new entry to history
+        if (oldVal !== newVal && newVal !== '') {
+          const arr = Array.isArray(hist[f]) ? hist[f].slice() : []
+          arr.push({ v: newVal, ts: commitIso })
+          hist[f] = arr
+        }
+      })
+      
+      enhancedValues.__hist = hist
+      
+      // Add edit event
+      enhancedValues.__events = Array.isArray(enhancedValues.__events) ? enhancedValues.__events : []
+      enhancedValues.__events.push({ type: 'edit', ts: commitIso })
+    } else {
+      // First save — seed legacy history for all fields with values
+      const fieldsWithValues = LOG_FIELDS_15L.filter(f => 
+        String(currentRow[f] ?? '').trim() !== ''
+      )
+      
+      // Initialize events if empty
+      if (!Array.isArray(enhancedValues.__events) || enhancedValues.__events.length === 0) {
+        enhancedValues.__events = [{ type: 'save', ts: commitIso }]
+      }
+      
+      // Seed history for each field with a value
+      const hist = { ...(enhancedValues.__hist || {}) }
+      fieldsWithValues.forEach(f => {
+        if (!Array.isArray(hist[f]) || hist[f].length === 0) {
+          hist[f] = [{ v: currentRow[f] ?? '', ts: commitIso }]
+        }
+      })
+      enhancedValues.__hist = hist
+    }
+
+    // Merge in the flat values and timestamps
+    Object.assign(enhancedValues, values)
+    
+    // Update __ts with current timestamps from the row
+    enhancedValues.__ts = { ...(currentRow.__ts || {}) }
+    
+    // Build the events trail for display
+    const trail = buildEventsTrail(enhancedValues.__events || [])
 
     setSavingRow(`${variant}:${i}`)
     setError('')
 
-    // Shared across operators by (log_date, variant, hour): the per-row Save
-    // UPSERTS onto that key, so every Thermopack operator viewing the same
-    // date + variant sees this hour. log_date = the job card date if set, else
-    // today (IST).
     const logDate = form.date || new Date().toISOString().slice(0, 10)
 
     const { error: eRow } = await supabase
@@ -722,12 +1253,10 @@ export default function ThermpackJobCard() {
           log_date: logDate,
           variant,
           hour: slot,
-          values,
-          // Operator column auto-filled with the logged-in user's name,
-          // falling back to the job card's Operator field if unavailable.
+          values: enhancedValues,
           operator: loggedInUserName() || form.operator || null,
-          saved_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
+          saved_at: commitIso,
+          updated_at: commitIso,
         },
         { onConflict: 'log_date,variant,hour' }
       )
@@ -739,36 +1268,59 @@ export default function ThermpackJobCard() {
       return
     }
 
-    // Also push the current header to the shared draft so the next operator
-    // gets it even if Save Job Card is never clicked.
+    // Also push the current header to the shared draft
     if (saveHeaderDraft.current) saveHeaderDraft.current()
 
-    const ts = stamp12hr()
     const opName = loggedInUserName() || form.operator || ''
+    
     setForm(prev => ({
       ...prev,
       draft_key: draftKey,
       [key]: prev[key].map((r, idx) =>
-        // Stamp the operator name onto THIS row only on save, so the Operator
-        // column shows the name only after the row's Save button is clicked.
-        idx === i ? { ...r, timestamp: ts, operator: opName, saved: true } : r
+        idx === i 
+          ? { 
+              ...enhancedValues,
+              timestamp: trail || buildEventsTrail(enhancedValues.__events || []),
+              operator: opName, 
+              saved: true,
+              editing: false,  // Lock the row after save
+              __baselineValues: undefined  // Clear baseline after save
+            } 
+          : r
       ),
     }))
   }
 
   // active rows for rendering
   const activeRows =
-    form.log_variant === '10L'
-      ? form.rows_10l
-      : form.rows_6l
+    form.log_variant === '15L'
+      ? (form.rows_15l || [])
+      : (form.rows_10l || [])
 
 
   // active summary for rendering — switches with variant
-  const activeSummary = form.log_variant === '10L' ? form.summary_10l : form.summary_6l
+  // Memoize to prevent unnecessary re-creation on every render
+  const activeSummary = useMemo(() => {
+    const defaultSummary = {
+      outlet_set_temp: '',
+      expansion_tank_level: '',
+      type_of_fuel: '',
+      qty_fuel_used: '',
+      date_of_last_boiler_cleaning: '',
+      total_running_hrs: '',
+      consumption_per_hr: '',
+      total_consumption: '',
+      total_clinker_wt: '',
+      dryer_in_use: '',
+    }
+    return form.log_variant === '15L' 
+      ? { ...defaultSummary, ...form.summary_15l }
+      : { ...defaultSummary, ...form.summary_10l }
+  }, [form.log_variant, form.summary_15l, form.summary_10l])
 
   const setSummary = (field, val) => {
-    const key = form.log_variant === '10L' ? 'summary_10l' : 'summary_6l'
-    const tsKey = (form.log_variant === '10L' ? '10l.' : '6l.') + field
+    const key = form.log_variant === '15L' ? 'summary_15l' : 'summary_10l'
+    const tsKey = (form.log_variant === '15L' ? '15l.' : '10l.') + field
     setForm(prev => ({
       ...prev,
       [key]: { ...prev[key], [field]: val },
@@ -780,19 +1332,27 @@ export default function ThermpackJobCard() {
     if (val === '' || /^\d*\.?\d*$/.test(val)) setSummary(field, val)
   }
 
-  // Auto-sum Ash/Clinker Wt from both 10L and 6L rows
+  // Auto-sum Ash/Clinker Wt for 15L variant only
+  const totalClinkerWt15l = useMemo(() => {
+    return (form.rows_15l || []).reduce((s, r) => s + (parseFloat(r.ash_clinker_wt) || 0), 0)
+  }, [form.rows_15l])
+
+  // Auto-sum Ash/Clinker Wt for 10L variant only
+  const totalClinkerWt10l = useMemo(() => {
+    return (form.rows_10l || []).reduce((s, r) => s + (parseFloat(r.ash_clinker_wt) || 0), 0)
+  }, [form.rows_10l])
+
+  // Get the variant-specific total clinker weight
   const totalClinkerWt = useMemo(() => {
-    const sum10l = form.rows_10l.reduce((s, r) => s + (parseFloat(r.ash_clinker_wt) || 0), 0)
-    const sum6l  = form.rows_6l.reduce( (s, r) => s + (parseFloat(r.ash_clinker_wt) || 0), 0)
-    return sum10l + sum6l
-  }, [form.rows_10l, form.rows_6l])
+    return form.log_variant === '15L' ? totalClinkerWt15l : totalClinkerWt10l
+  }, [form.log_variant, totalClinkerWt15l, totalClinkerWt10l])
 
   const setMotorCell = (mi, key, value) =>
     setMotorForm(prev => {
-      const varKey = prev.motor_variant === '10L' ? 'motors_10l' : 'motors_6l'
+      const varKey = prev.motor_variant === '15L' ? 'motors_15l' : 'motors_10l'
       return {
         ...prev,
-        [varKey]: prev[varKey].map((m, idx) => {
+        [varKey]: (prev[varKey] || []).map((m, idx) => {
           if (idx !== mi) return m
           const next = { ...m, [key]: value }
           // Show a live timestamp as soon as BOTH Amp Reading and Status are
@@ -817,15 +1377,21 @@ export default function ThermpackJobCard() {
       }
     })
 
-  const activeMotors = motorForm.motor_variant === '10L'
-    ? motorForm.motors_10l
-    : motorForm.motors_6l
+  const activeMotors = motorForm.motor_variant === '15L'
+    ? motorForm.motors_15l || []
+    : motorForm.motors_10l || []
 
   async function handleSubmit(e) {
     e.preventDefault()
 
     if (!supabaseReady) {
       setError('Supabase not configured.')
+      return
+    }
+
+    // Check if data for this date has already been saved
+    if (existingSaveForJobCard) {
+      setError(`Data for this date has already been saved. No further saves allowed.`)
       return
     }
 
@@ -883,26 +1449,26 @@ export default function ThermpackJobCard() {
         : null,
 
       // Summary fields
-      outlet_set_temp: form.summary_10l.outlet_set_temp
-        ? parseFloat(form.summary_10l.outlet_set_temp)
+      outlet_set_temp: form.summary_15l.outlet_set_temp
+        ? parseFloat(form.summary_15l.outlet_set_temp)
         : null,
-      expansion_tank_level:         form.log_variant === '10L' ? form.summary_10l.expansion_tank_level : form.summary_6l.expansion_tank_level,
-      type_of_fuel:                 form.log_variant === '10L' ? form.summary_10l.type_of_fuel         : form.summary_6l.type_of_fuel,
-      qty_fuel_used:                form.log_variant === '10L' ? form.summary_10l.qty_fuel_used        : form.summary_6l.qty_fuel_used,
-      date_of_last_boiler_cleaning: (form.log_variant === '10L' ? form.summary_10l.date_of_last_boiler_cleaning : form.summary_6l.date_of_last_boiler_cleaning) || null,
-      total_running_hrs:            form.log_variant === '10L' ? (parseFloat(form.summary_10l.total_running_hrs) || null) : (parseFloat(form.summary_6l.total_running_hrs) || null),
-      consumption_per_hr:           form.log_variant === '10L' ? (parseFloat(form.summary_10l.consumption_per_hr) || null) : (parseFloat(form.summary_6l.consumption_per_hr) || null),
-      total_consumption:            form.log_variant === '10L' ? (parseFloat(form.summary_10l.total_consumption) || null) : (parseFloat(form.summary_6l.total_consumption) || null),
-      total_clinker_wt:             totalClinkerWt || null,
-      dryer_in_use:                 form.log_variant === '10L' ? form.summary_10l.dryer_in_use : form.summary_6l.dryer_in_use,
-      summary_10l:                  form.summary_10l,
-      summary_6l:                   form.summary_6l,
+      expansion_tank_level:         form.log_variant === '15L' ? form.summary_15l.expansion_tank_level : form.summary_10l.expansion_tank_level,
+      type_of_fuel:                 form.log_variant === '15L' ? form.summary_15l.type_of_fuel         : form.summary_10l.type_of_fuel,
+      qty_fuel_used:                form.log_variant === '15L' ? form.summary_15l.qty_fuel_used        : form.summary_10l.qty_fuel_used,
+      date_of_last_boiler_cleaning: (form.log_variant === '15L' ? form.summary_15l.date_of_last_boiler_cleaning : form.summary_10l.date_of_last_boiler_cleaning) || null,
+      total_running_hrs:            form.log_variant === '15L' ? (parseFloat(form.summary_15l.total_running_hrs) || null) : (parseFloat(form.summary_10l.total_running_hrs) || null),
+      consumption_per_hr:           form.log_variant === '15L' ? (parseFloat(form.summary_15l.consumption_per_hr) || null) : (parseFloat(form.summary_10l.consumption_per_hr) || null),
+      total_consumption:            form.log_variant === '15L' ? (parseFloat(form.summary_15l.total_consumption) || null) : (parseFloat(form.summary_10l.total_consumption) || null),
+      total_clinker_wt:             form.log_variant === '15L' ? (parseFloat(form.summary_15l.total_clinker_wt) || null) : (parseFloat(form.summary_10l.total_clinker_wt) || null),
+      dryer_in_use:                 form.log_variant === '15L' ? form.summary_15l.dryer_in_use : form.summary_10l.dryer_in_use,
+      summary_15l:                  form.summary_15l,
+      summary_10l:                   form.summary_10l,
 
       log_variant: form.log_variant,
 
-      log_rows_10l: form.rows_10l,
+      log_rows_15l: form.rows_15l,
 
-      log_rows_6l: form.rows_6l,
+      log_rows_10l: form.rows_10l,
 
       remarks: form.remarks,
 
@@ -989,6 +1555,12 @@ export default function ThermpackJobCard() {
       return
     }
 
+    // Check if data for this running date has already been saved
+    if (existingSaveForMotor) {
+      setError(`Motor data for this date has already been saved. No further saves allowed.`)
+      return
+    }
+
     // A motor row counts as "completed" when it has an Amp Reading or a Status.
     const isComplete = (m) =>
       (m.val !== undefined && m.val !== null && String(m.val).trim() !== '') ||
@@ -1012,10 +1584,10 @@ export default function ThermpackJobCard() {
           : null
       )
 
-    const prepared10 = prepare(motorForm.motors_10l)
-    const prepared6  = prepare(motorForm.motors_6l)
+    const prepared15 = prepare(motorForm.motors_15l)
+    const prepared10  = prepare(motorForm.motors_10l)
     const completedCount =
-      prepared10.filter(Boolean).length + prepared6.filter(Boolean).length
+      prepared15.filter(Boolean).length + prepared10.filter(Boolean).length
 
     if (completedCount === 0) {
       setError('Enter at least one motor Amp Reading or Status before saving.')
@@ -1037,8 +1609,8 @@ export default function ThermpackJobCard() {
           checked_by:     motorForm.checked_by,
           remark:         motorForm.remark,
           motor_variant:  motorForm.motor_variant,
-          motor_data_10l: prepared10,
-          motor_data_6l:  prepared6,
+          motors_15l:     prepared15,
+          motors_10l:     prepared10,
         },
       ])
 
@@ -1067,8 +1639,114 @@ export default function ThermpackJobCard() {
     }
   }
 
+  // Time picker functions
+  const openTimePicker = (rowIdx, field) => {
+    const key = form.log_variant === '15L' ? 'rows_15l' : 'rows_10l'
+    const currentValue = form[key][rowIdx][field] || ''
+    
+    // Parse existing time if present (HH:MM format)
+    if (currentValue && currentValue.includes(':')) {
+      const [hours, minutes] = currentValue.split(':')
+      const hour24 = parseInt(hours, 10)
+      const hour12 = hour24 === 0 ? 12 : hour24 > 12 ? hour24 - 12 : hour24
+      const ampm = hour24 >= 12 ? 'PM' : 'AM'
+      
+      setTempHour(String(hour12).padStart(2, '0'))
+      setTempMinute(minutes)
+      setTempAmPm(ampm)
+    } else {
+      setTempHour('12')
+      setTempMinute('00')
+      setTempAmPm('AM')
+    }
+    
+    setTimePickerTarget({ rowIdx, field })
+    setTimePickerOpen(true)
+  }
+
+  const closeTimePicker = () => {
+    setTimePickerOpen(false)
+    setTimePickerTarget(null)
+  }
+
+  const confirmTimePicker = () => {
+    if (!timePickerTarget) return
+    
+    const { rowIdx, field } = timePickerTarget
+    
+    // Convert 12-hour to 24-hour format
+    let hour24 = parseInt(tempHour, 10)
+    if (tempAmPm === 'PM' && hour24 !== 12) hour24 += 12
+    if (tempAmPm === 'AM' && hour24 === 12) hour24 = 0
+    
+    const timeValue = `${String(hour24).padStart(2, '0')}:${tempMinute}`
+    
+    // Handle header fields (time_in, time_out)
+    if (rowIdx === 'header') {
+      set(field, timeValue)
+    } else {
+      // Handle hourly table fields
+      setRow(rowIdx, field, timeValue)
+    }
+    closeTimePicker()
+  }
+
+  // Confirmation modal functions
+  const openConfirmation = (action) => {
+    switch (action) {
+      case 'save_job':
+        setConfirmTitle('Save Job Card / जॉब कार्ड सहेजें')
+        setConfirmMessage('Are you sure you want to save this Job Card? / क्या आप इस जॉब कार्ड को सहेजना चाहते हैं?')
+        break
+      case 'reset_job':
+        setConfirmTitle('Clear Form / फॉर्म साफ करें')
+        setConfirmMessage('Are you sure you want to clear all Thermopack data? This cannot be undone. / क्या आप सभी थर्मोपैक डेटा को साफ करना चाहते हैं? इसे पूर्ववत नहीं किया जा सकता।')
+        break
+      case 'save_motor':
+        setConfirmTitle('Save Motor Status / मोटर स्थिति सहेजें')
+        setConfirmMessage('Are you sure you want to save Motor Status? / क्या आप मोटर स्थिति को सहेजना चाहते हैं?')
+        break
+      case 'reset_motor':
+        setConfirmTitle('Clear Form / फॉर्म साफ करें')
+        setConfirmMessage('Are you sure you want to clear all Motor data? This cannot be undone. / क्या आप सभी मोटर डेटा को साफ करना चाहते हैं? इसे पूर्ववत नहीं किया जा सकता।')
+        break
+      default:
+        return
+    }
+    setConfirmAction(action)
+    setConfirmOpen(true)
+  }
+
+  const closeConfirmation = () => {
+    setConfirmOpen(false)
+    setConfirmAction(null)
+  }
+
+  const confirmAction_proceed = () => {
+    switch (confirmAction) {
+      case 'save_job':
+        handleSubmit({ preventDefault: () => {} })
+        break
+      case 'reset_job':
+        clearFormDraft()
+        break
+      case 'save_motor':
+        handleMotorSubmit({ preventDefault: () => {} })
+        break
+      case 'reset_motor':
+        clearMotorDraft()
+        break
+      default:
+        break
+    }
+    closeConfirmation()
+  }
+
   return (
     <div className="tjc-wrapper">
+
+      {!isHydrated ? null : (
+      <>
 
       <div className="tjc-title-bar">
         <span className="tjc-title-en">
@@ -1086,7 +1764,6 @@ export default function ThermpackJobCard() {
 
       <form
         className="tjc-form"
-        onSubmit={handleSubmit}
       >
 
         {!supabaseReady && (
@@ -1141,14 +1818,70 @@ export default function ThermpackJobCard() {
 
             <div className="op-field">
               <div className="cell-mini-label">Time In / <span className="hi">समय प्रवेश</span></div>
-              <input type="time" className="tjc-input"
-                value={form.time_in} onChange={e => set('time_in', e.target.value)} />
+              <button
+                type="button"
+                className="tjc-input tjc-time-in-out-btn"
+                onClick={() => {
+                  const val = form.time_in
+                  if (val && val.includes(':')) {
+                    const [h, m] = val.split(':')
+                    const h24 = parseInt(h, 10)
+                    const h12 = h24 === 0 ? 12 : h24 > 12 ? h24 - 12 : h24
+                    const ampm = h24 >= 12 ? 'PM' : 'AM'
+                    setTempHour(String(h12).padStart(2, '0'))
+                    setTempMinute(m)
+                    setTempAmPm(ampm)
+                  } else {
+                    setTempHour('12')
+                    setTempMinute('00')
+                    setTempAmPm('AM')
+                  }
+                  setTimePickerTarget({ rowIdx: 'header', field: 'time_in' })
+                  setTimePickerOpen(true)
+                }}
+              >
+                🕐 {form.time_in ? (() => {
+                  const [h, m] = form.time_in.split(':')
+                  const h24 = parseInt(h, 10)
+                  const h12 = h24 === 0 ? 12 : h24 > 12 ? h24 - 12 : h24
+                  const ampm = h24 >= 12 ? 'PM' : 'AM'
+                  return `${String(h12).padStart(2, '0')}:${m} ${ampm}`
+                })() : '--:-- -'}
+              </button>
             </div>
 
             <div className="op-field">
               <div className="cell-mini-label">Time Out / <span className="hi">समय बाहर</span></div>
-              <input type="time" className="tjc-input"
-                value={form.time_out} onChange={e => set('time_out', e.target.value)} />
+              <button
+                type="button"
+                className="tjc-input tjc-time-in-out-btn"
+                onClick={() => {
+                  const val = form.time_out
+                  if (val && val.includes(':')) {
+                    const [h, m] = val.split(':')
+                    const h24 = parseInt(h, 10)
+                    const h12 = h24 === 0 ? 12 : h24 > 12 ? h24 - 12 : h24
+                    const ampm = h24 >= 12 ? 'PM' : 'AM'
+                    setTempHour(String(h12).padStart(2, '0'))
+                    setTempMinute(m)
+                    setTempAmPm(ampm)
+                  } else {
+                    setTempHour('12')
+                    setTempMinute('00')
+                    setTempAmPm('AM')
+                  }
+                  setTimePickerTarget({ rowIdx: 'header', field: 'time_out' })
+                  setTimePickerOpen(true)
+                }}
+              >
+                🕐 {form.time_out ? (() => {
+                  const [h, m] = form.time_out.split(':')
+                  const h24 = parseInt(h, 10)
+                  const h12 = h24 === 0 ? 12 : h24 > 12 ? h24 - 12 : h24
+                  const ampm = h24 >= 12 ? 'PM' : 'AM'
+                  return `${String(h12).padStart(2, '0')}:${m} ${ampm}`
+                })() : '--:-- -'}
+              </button>
             </div>
 
           </div>
@@ -1427,7 +2160,7 @@ export default function ThermpackJobCard() {
 
             <div className="log-variant-btns">
 
-              {['10L', '6L'].map(v => (
+              {['15L', '10L'].map(v => (
                 <button
                   key={v}
                   type="button"
@@ -1440,7 +2173,7 @@ export default function ThermpackJobCard() {
                     set('log_variant', v)
                   }
                 >
-                  {v === '10L'
+                  {v === '15L'
                     ? '15 L kCal'
                     : '10 L kCal'}
                 </button>
@@ -1450,7 +2183,7 @@ export default function ThermpackJobCard() {
 
             <span className="log-variant-badge">
               Hourly Log —{' '}
-              {form.log_variant === '10L'
+              {form.log_variant === '15L'
                 ? '15 L kCal'
                 : '10 L kCal'}
             </span>
@@ -1591,7 +2324,7 @@ export default function ThermpackJobCard() {
                   <tr
                     key={slot}
                     className={
-                      activeRows[i].saved
+                      activeRows[i] && activeRows[i].saved
                         ? 'row-saved'
                         : ''
                     }
@@ -1606,7 +2339,8 @@ export default function ThermpackJobCard() {
                         type="number"
                         className="tjc-log-input"
                         placeholder="—"
-                        value={activeRows[i].temp_in}
+                        disabled={activeRows[i] && activeRows[i].saved && !activeRows[i].editing}
+                        value={activeRows[i]?.temp_in || ''}
                         onChange={e =>
                           setRow(
                             i,
@@ -1615,6 +2349,16 @@ export default function ThermpackJobCard() {
                           )
                         }
                       />
+                      {hasFieldHistory(activeRows[i], 'temp_in') && (
+                        <div className="tjc-field-history">
+                          <div className="tjc-history-latest">{fmtIstTs(latestFieldEditIso(activeRows[i].__hist || {}, 'temp_in'))}</div>
+                          {((activeRows[i].__hist || {})['temp_in'] || []).slice(0, -1).reverse().map((e, k) => (
+                            <div key={k} className="tjc-history-prev">
+                              Previous: {e && e.v} <span className="tjc-history-time">{fmtIstTs(e && e.ts)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </td>
 
                     <td>
@@ -1622,7 +2366,8 @@ export default function ThermpackJobCard() {
                         type="number"
                         className="tjc-log-input"
                         placeholder="—"
-                        value={activeRows[i].temp_out}
+                        disabled={activeRows[i] && activeRows[i].saved && !activeRows[i].editing}
+                        value={activeRows[i]?.temp_out || ''}
                         onChange={e =>
                           setRow(
                             i,
@@ -1631,6 +2376,16 @@ export default function ThermpackJobCard() {
                           )
                         }
                       />
+                      {hasFieldHistory(activeRows[i], 'temp_out') && (
+                        <div className="tjc-field-history">
+                          <div className="tjc-history-latest">{fmtIstTs(latestFieldEditIso(activeRows[i].__hist || {}, 'temp_out'))}</div>
+                          {((activeRows[i].__hist || {})['temp_out'] || []).slice(0, -1).reverse().map((e, k) => (
+                            <div key={k} className="tjc-history-prev">
+                              Previous: {e && e.v} <span className="tjc-history-time">{fmtIstTs(e && e.ts)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </td>
 
                     <td>
@@ -1638,7 +2393,8 @@ export default function ThermpackJobCard() {
                         type="number"
                         className="tjc-log-input"
                         placeholder="—"
-                        value={activeRows[i].oil_press_in}
+                        disabled={activeRows[i] && activeRows[i].saved && !activeRows[i].editing}
+                        value={activeRows[i]?.oil_press_in || ''}
                         onChange={e =>
                           setRow(
                             i,
@@ -1647,6 +2403,16 @@ export default function ThermpackJobCard() {
                           )
                         }
                       />
+                      {hasFieldHistory(activeRows[i], 'oil_press_in') && (
+                        <div className="tjc-field-history">
+                          <div className="tjc-history-latest">{fmtIstTs(latestFieldEditIso(activeRows[i].__hist || {}, 'oil_press_in'))}</div>
+                          {((activeRows[i].__hist || {})['oil_press_in'] || []).slice(0, -1).reverse().map((e, k) => (
+                            <div key={k} className="tjc-history-prev">
+                              Previous: {e && e.v} <span className="tjc-history-time">{fmtIstTs(e && e.ts)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </td>
 
                     <td>
@@ -1654,7 +2420,8 @@ export default function ThermpackJobCard() {
                         type="number"
                         className="tjc-log-input"
                         placeholder="—"
-                        value={activeRows[i].oil_press_out}
+                        disabled={activeRows[i] && activeRows[i].saved && !activeRows[i].editing}
+                        value={activeRows[i]?.oil_press_out || ''}
                         onChange={e =>
                           setRow(
                             i,
@@ -1663,6 +2430,16 @@ export default function ThermpackJobCard() {
                           )
                         }
                       />
+                      {hasFieldHistory(activeRows[i], 'oil_press_out') && (
+                        <div className="tjc-field-history">
+                          <div className="tjc-history-latest">{fmtIstTs(latestFieldEditIso(activeRows[i].__hist || {}, 'oil_press_out'))}</div>
+                          {((activeRows[i].__hist || {})['oil_press_out'] || []).slice(0, -1).reverse().map((e, k) => (
+                            <div key={k} className="tjc-history-prev">
+                              Previous: {e && e.v} <span className="tjc-history-time">{fmtIstTs(e && e.ts)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </td>
 
                     <td>
@@ -1670,7 +2447,8 @@ export default function ThermpackJobCard() {
                         type="number"
                         className="tjc-log-input"
                         placeholder="—"
-                        value={activeRows[i].oil_press_level}
+                        disabled={activeRows[i] && activeRows[i].saved && !activeRows[i].editing}
+                        value={activeRows[i]?.oil_press_level || ''}
                         onChange={e =>
                           setRow(
                             i,
@@ -1679,6 +2457,16 @@ export default function ThermpackJobCard() {
                           )
                         }
                       />
+                      {hasFieldHistory(activeRows[i], 'oil_press_level') && (
+                        <div className="tjc-field-history">
+                          <div className="tjc-history-latest">{fmtIstTs(latestFieldEditIso(activeRows[i].__hist || {}, 'oil_press_level'))}</div>
+                          {((activeRows[i].__hist || {})['oil_press_level'] || []).slice(0, -1).reverse().map((e, k) => (
+                            <div key={k} className="tjc-history-prev">
+                              Previous: {e && e.v} <span className="tjc-history-time">{fmtIstTs(e && e.ts)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </td>
 
                     <td>
@@ -1686,7 +2474,8 @@ export default function ThermpackJobCard() {
                         type="number"
                         className="tjc-log-input"
                         placeholder="—"
-                        value={activeRows[i].temp_exhaust}
+                        disabled={activeRows[i] && activeRows[i].saved && !activeRows[i].editing}
+                        value={activeRows[i]?.temp_exhaust || ''}
                         onChange={e =>
                           setRow(
                             i,
@@ -1695,6 +2484,16 @@ export default function ThermpackJobCard() {
                           )
                         }
                       />
+                      {hasFieldHistory(activeRows[i], 'temp_exhaust') && (
+                        <div className="tjc-field-history">
+                          <div className="tjc-history-latest">{fmtIstTs(latestFieldEditIso(activeRows[i].__hist || {}, 'temp_exhaust'))}</div>
+                          {((activeRows[i].__hist || {})['temp_exhaust'] || []).slice(0, -1).reverse().map((e, k) => (
+                            <div key={k} className="tjc-history-prev">
+                              Previous: {e && e.v} <span className="tjc-history-time">{fmtIstTs(e && e.ts)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </td>
 
                     <td>
@@ -1702,7 +2501,8 @@ export default function ThermpackJobCard() {
                         type="number"
                         className="tjc-log-input"
                         placeholder="—"
-                        value={activeRows[i].feed_freq}
+                        disabled={activeRows[i] && activeRows[i].saved && !activeRows[i].editing}
+                        value={activeRows[i]?.feed_freq || ''}
                         onChange={e =>
                           setRow(
                             i,
@@ -1711,40 +2511,76 @@ export default function ThermpackJobCard() {
                           )
                         }
                       />
+                      {hasFieldHistory(activeRows[i], 'feed_freq') && (
+                        <div className="tjc-field-history">
+                          <div className="tjc-history-latest">{fmtIstTs(latestFieldEditIso(activeRows[i].__hist || {}, 'feed_freq'))}</div>
+                          {((activeRows[i].__hist || {})['feed_freq'] || []).slice(0, -1).reverse().map((e, k) => (
+                            <div key={k} className="tjc-history-prev">
+                              Previous: {e && e.v} <span className="tjc-history-time">{fmtIstTs(e && e.ts)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </td>
 
                     <td>
-                      <input
-                        type="time"
-                        className="tjc-log-input tjc-log-time"
-                        value={
-                          activeRows[i].bed_clean_start
-                        }
-                        onChange={e =>
-                          setRow(
-                            i,
-                            'bed_clean_start',
-                            e.target.value
-                          )
-                        }
-                      />
+                      <button
+                        type="button"
+                        className="tjc-log-input tjc-log-time tjc-time-picker-btn"
+                        disabled={activeRows[i] && activeRows[i].saved && !activeRows[i].editing}
+                        onClick={() => openTimePicker(i, 'bed_clean_start')}
+                      >
+                        🕐 {activeRows[i]?.bed_clean_start
+                          ? (() => {
+                              const v = activeRows[i].bed_clean_start
+                              const [hh, mm] = v.split(':')
+                              const h = parseInt(hh, 10)
+                              const ampm = h >= 12 ? 'PM' : 'AM'
+                              const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h
+                              return `${String(h12).padStart(2,'0')}:${mm} ${ampm}`
+                            })()
+                          : '--:-- -'}
+                      </button>
+                      {hasFieldHistory(activeRows[i], 'bed_clean_start') && (
+                        <div className="tjc-field-history">
+                          <div className="tjc-history-latest">{fmtIstTs(latestFieldEditIso(activeRows[i].__hist || {}, 'bed_clean_start'))}</div>
+                          {((activeRows[i].__hist || {})['bed_clean_start'] || []).slice(0, -1).reverse().map((e, k) => (
+                            <div key={k} className="tjc-history-prev">
+                              Previous: {e && e.v} <span className="tjc-history-time">{fmtIstTs(e && e.ts)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </td>
 
                     <td>
-                      <input
-                        type="time"
-                        className="tjc-log-input tjc-log-time"
-                        value={
-                          activeRows[i].bed_clean_stop
-                        }
-                        onChange={e =>
-                          setRow(
-                            i,
-                            'bed_clean_stop',
-                            e.target.value
-                          )
-                        }
-                      />
+                      <button
+                        type="button"
+                        className="tjc-log-input tjc-log-time tjc-time-picker-btn"
+                        disabled={activeRows[i] && activeRows[i].saved && !activeRows[i].editing}
+                        onClick={() => openTimePicker(i, 'bed_clean_stop')}
+                      >
+                        🕐 {activeRows[i]?.bed_clean_stop
+                          ? (() => {
+                              const v = activeRows[i].bed_clean_stop
+                              const [hh, mm] = v.split(':')
+                              const h = parseInt(hh, 10)
+                              const ampm = h >= 12 ? 'PM' : 'AM'
+                              const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h
+                              return `${String(h12).padStart(2,'0')}:${mm} ${ampm}`
+                            })()
+                          : '--:-- -'}
+                      </button>
+                      {hasFieldHistory(activeRows[i], 'bed_clean_stop') && (
+                        <div className="tjc-field-history">
+                          <div className="tjc-history-latest">{fmtIstTs(latestFieldEditIso(activeRows[i].__hist || {}, 'bed_clean_stop'))}</div>
+                          {((activeRows[i].__hist || {})['bed_clean_stop'] || []).slice(0, -1).reverse().map((e, k) => (
+                            <div key={k} className="tjc-history-prev">
+                              Previous: {e && e.v} <span className="tjc-history-time">{fmtIstTs(e && e.ts)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </td>
 
                     <td>
@@ -1752,8 +2588,9 @@ export default function ThermpackJobCard() {
                         type="number"
                         className="tjc-log-input"
                         placeholder="—"
+                        disabled={activeRows[i] && activeRows[i].saved && !activeRows[i].editing}
                         value={
-                          activeRows[i].ash_clinker_wt
+                          activeRows[i]?.ash_clinker_wt || ''
                         }
                         onChange={e =>
                           setRow(
@@ -1763,36 +2600,63 @@ export default function ThermpackJobCard() {
                           )
                         }
                       />
+                      {hasFieldHistory(activeRows[i], 'ash_clinker_wt') && (
+                        <div className="tjc-field-history">
+                          <div className="tjc-history-latest">{fmtIstTs(latestFieldEditIso(activeRows[i].__hist || {}, 'ash_clinker_wt'))}</div>
+                          {((activeRows[i].__hist || {})['ash_clinker_wt'] || []).slice(0, -1).reverse().map((e, k) => (
+                            <div key={k} className="tjc-history-prev">
+                              Previous: {e && e.v} <span className="tjc-history-time">{fmtIstTs(e && e.ts)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </td>
 
                     <td>
-                      <input
-                        type="time"
-                        className="tjc-log-input tjc-log-time"
-                        value={
-                          activeRows[i].coil_clean_time
-                        }
-                        onChange={e =>
-                          setRow(
-                            i,
-                            'coil_clean_time',
-                            e.target.value
-                          )
-                        }
-                      />
+                      <button
+                        type="button"
+                        className="tjc-log-input tjc-log-time tjc-time-picker-btn"
+                        disabled={activeRows[i] && activeRows[i].saved && !activeRows[i].editing}
+                        onClick={() => openTimePicker(i, 'coil_clean_time')}
+                      >
+                        {activeRows[i]?.coil_clean_time
+                          ? (() => {
+                              const v = activeRows[i].coil_clean_time
+                              const [hh, mm] = v.split(':')
+                              const h = parseInt(hh, 10)
+                              const ampm = h >= 12 ? 'PM' : 'AM'
+                              const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h
+                              return `${String(h12).padStart(2,'0')}:${mm} ${ampm}`
+                            })()
+                          : '--:-- -'}
+                      </button>
+                      {hasFieldHistory(activeRows[i], 'coil_clean_time') && (
+                        <div className="tjc-field-history">
+                          <div className="tjc-history-latest">{fmtIstTs(latestFieldEditIso(activeRows[i].__hist || {}, 'coil_clean_time'))}</div>
+                          {((activeRows[i].__hist || {})['coil_clean_time'] || []).slice(0, -1).reverse().map((e, k) => (
+                            <div key={k} className="tjc-history-prev">
+                              Previous: {e && e.v} <span className="tjc-history-time">{fmtIstTs(e && e.ts)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </td>
 
                     <td className="tjc-op-cell">
-                      {activeRows[i].saved && activeRows[i].operator
+                      {activeRows[i] && activeRows[i].saved && activeRows[i].operator
                         ? <span className="tjc-op-name">{activeRows[i].operator}</span>
                         : <span className="ts-empty">—</span>}
                     </td>
 
                     <td className="ts-cell">
 
-                      {activeRows[i].timestamp ? (
+                      {activeRows[i] && activeRows[i].timestamp ? (
                         <span className="ts-badge">
                           {activeRows[i].timestamp}
+                        </span>
+                      ) : activeRows[i] && activeRows[i].__events && activeRows[i].__events.length > 0 ? (
+                        <span className="ts-badge">
+                          {buildEventsTrail(activeRows[i].__events)}
                         </span>
                       ) : (
                         <span className="ts-empty">
@@ -1804,16 +2668,36 @@ export default function ThermpackJobCard() {
 
                     <td className="ts-save-cell">
 
-                      <button
-                        type="button"
-                        className="row-save-btn"
-                        disabled={activeRows[i].saved || savingRow === `${form.log_variant}:${i}`}
-                        onClick={() => saveRow(i)}
-                      >
-                        {activeRows[i].saved
-                          ? '✓'
-                          : (savingRow === `${form.log_variant}:${i}` ? '…' : '💾')}
-                      </button>
+                      {activeRows[i] && activeRows[i].saved && !activeRows[i].editing ? (
+                        // Row is saved and locked - show EDIT button
+                        <button
+                          type="button"
+                          className="row-edit-btn"
+                          onClick={() => startEditRow(i)}
+                        >
+                          ✎ Edit
+                        </button>
+                      ) : activeRows[i] && activeRows[i].editing ? (
+                        // Row is in edit mode - show SAVE button
+                        <button
+                          type="button"
+                          className="row-save-btn"
+                          disabled={savingRow === `${form.log_variant}:${i}`}
+                          onClick={() => saveRow(i)}
+                        >
+                          {savingRow === `${form.log_variant}:${i}` ? '…' : '💾 Save'}
+                        </button>
+                      ) : (
+                        // New unsaved row - show SAVE button
+                        <button
+                          type="button"
+                          className="row-save-btn"
+                          disabled={savingRow === `${form.log_variant}:${i}`}
+                          onClick={() => saveRow(i)}
+                        >
+                          {savingRow === `${form.log_variant}:${i}` ? '…' : '💾 Save'}
+                        </button>
+                      )}
 
                     </td>
 
@@ -1836,7 +2720,7 @@ export default function ThermpackJobCard() {
           <div className="stock-header">
             Summary / <span className="hi">सारांश</span>
             <span className="log-variant-badge" style={{marginLeft:'12px',fontSize:'11px'}}>
-              {form.log_variant === '10L' ? '15 L kCal' : '10 L kCal'}
+              {form.log_variant === '15L' ? '15 L kCal' : '10 L kCal'}
             </span>
           </div>
 
@@ -1992,10 +2876,17 @@ export default function ThermpackJobCard() {
             </div>
           )}
 
+          {existingSaveForJobCard && savedJobCardInfo && (
+            <div className="tjc-warning tjc-toast" role="alert" style={{backgroundColor: '#fff3cd', color: '#856404', borderLeft: '4px solid #ffc107'}}>
+              🔒 Data for this date ({savedJobCardInfo.date}) has been saved on {new Date(savedJobCardInfo.timestamp).toLocaleString('en-IN', { month: '2-digit', day: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true })}. No further saves allowed.
+            </div>
+          )}
+
           <button
-            type="submit"
+            type="button"
             className="tjc-save-btn"
-            disabled={saving}
+            disabled={saving || existingSaveForJobCard}
+            onClick={() => openConfirmation('save_job')}
           >
             {saving
               ? 'Saving…'
@@ -2005,12 +2896,7 @@ export default function ThermpackJobCard() {
           <button
             type="button"
             className="tjc-reset-btn"
-            onClick={() => {
-              clearFormDraft()
-              setSubmittedJobCardId(null)
-              setSavedMain(false)
-              setError('')
-            }}
+            onClick={() => openConfirmation('reset_job')}
           >
             Reset / रीसेट
           </button>
@@ -2032,7 +2918,7 @@ export default function ThermpackJobCard() {
         </button>
 
         {motorOpen && (
-          <form className="sc-form" onSubmit={handleMotorSubmit}>
+          <form className="sc-form">
 
             {/* ── Meta ── */}
             <div className="sc-meta-row">
@@ -2056,16 +2942,16 @@ export default function ThermpackJobCard() {
                 Thermopack Type / <span className="hi">प्रकार</span>
               </span>
               <div className="log-variant-btns">
-                {['10L', '6L'].map(v => (
+                {['15L', '10L'].map(v => (
                   <button key={v} type="button"
                     className={`log-variant-btn ${motorForm.motor_variant === v ? 'log-variant-active' : ''}`}
                     onClick={() => setMotorForm(p => ({ ...p, motor_variant: v }))}>
-                    {v === '10L' ? '15 L kCal' : '10 L kCal'}
+                    {v === '15L' ? '15 L kCal' : '10 L kCal'}
                   </button>
                 ))}
               </div>
               <span className="log-variant-badge">
-                Motor Amp — {motorForm.motor_variant === '10L' ? '15 L kCal' : '10 L kCal'}
+                Motor Amp — {motorForm.motor_variant === '15L' ? '15 L kCal' : '10 L kCal'}
               </span>
             </div>
 
@@ -2085,18 +2971,18 @@ export default function ThermpackJobCard() {
                 <tbody>
                   {MOTORS.map((motor, mi) => (
                     <tr key={motor.id}
-                      className={activeMotors[mi].saved ? 'row-saved' : ''}>
+                      className={activeMotors[mi] && activeMotors[mi].saved ? 'row-saved' : ''}>
                       <td className="sc-sr">{motor.id}</td>
                       <td className="sc-motor-name">{motor.name}</td>
                       <td className="sc-hp">{motor.hp}</td>
                       <td className="sc-cell">
-                        <input type="number" className="sc-input-wide" placeholder="—"
-                          value={activeMotors[mi].val}
+                        <input type="text" inputMode="decimal" className="sc-input-wide" placeholder="—"
+                          value={activeMotors[mi] ? (activeMotors[mi].val === undefined || activeMotors[mi].val === null ? '' : String(activeMotors[mi].val)) : ''}
                           onChange={e => setMotorCell(mi, 'val', e.target.value)} />
                       </td>
                       <td className="sc-cell sc-stop-cell">
                         <select className="sc-stop-select-wide"
-                          value={activeMotors[mi].stop}
+                          value={activeMotors[mi] ? (activeMotors[mi].stop || '') : ''}
                           onChange={e => setMotorCell(mi, 'stop', e.target.value)}>
                           <option value="">—</option>
                           <option value="STOP">STOP</option>
@@ -2104,7 +2990,7 @@ export default function ThermpackJobCard() {
                         </select>
                       </td>
                       <td className="ts-cell">
-                        {activeMotors[mi].timestamp
+                        {activeMotors[mi] && activeMotors[mi].timestamp
                           ? <span className="ts-badge">{activeMotors[mi].timestamp}</span>
                           : <span className="ts-empty">—</span>}
                       </td>
@@ -2123,11 +3009,17 @@ export default function ThermpackJobCard() {
               </div>
               <div className="tjc-actions sc-actions">
                 {savedMotor && <div className="tjc-success tjc-toast" role="status">✓ Saved successfully / सफलतापूर्वक सहेजा गया</div>}
-                <button type="submit" className="tjc-save-btn" disabled={saving}>
+                {existingSaveForMotor && savedMotorInfo && (
+                  <div className="tjc-warning tjc-toast" role="alert" style={{backgroundColor: '#fff3cd', color: '#856404', borderLeft: '4px solid #ffc107'}}>
+                    🔒 Motor data for this date ({savedMotorInfo.date}) has been saved on {new Date(savedMotorInfo.timestamp).toLocaleString('en-IN', { month: '2-digit', day: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true })}. No further saves allowed.
+                  </div>
+                )}
+                <button type="button" className="tjc-save-btn" disabled={saving || existingSaveForMotor}
+                  onClick={() => openConfirmation('save_motor')}>
                   {saving ? 'Saving…' : 'Save Motor Status / मोटर स्थिति सहेजें'}
                 </button>
                 <button type="button" className="tjc-reset-btn"
-                  onClick={() => { clearMotorDraft(); setSavedMotor(false) }}>
+                  onClick={() => openConfirmation('reset_motor')}>
                   Reset / रीसेट
                 </button>
               </div>
@@ -2137,6 +3029,91 @@ export default function ThermpackJobCard() {
         )}
 
       </div>
+
+      {/* ── Confirmation Modal ── */}
+      {confirmOpen && (
+        <div className="tjc-confirm-overlay" onClick={closeConfirmation}>
+          <div className="tjc-confirm-modal" onClick={e => e.stopPropagation()}>
+            <div className="tjc-confirm-header">
+              <span className="tjc-confirm-icon">⚠️</span>
+              <span className="tjc-confirm-title">{confirmTitle}</span>
+            </div>
+            <div className="tjc-confirm-body">
+              <p>{confirmMessage}</p>
+            </div>
+            <div className="tjc-confirm-footer">
+              <button type="button" className="tjc-confirm-cancel" onClick={closeConfirmation}>
+                No / नहीं
+              </button>
+              <button type="button" className="tjc-confirm-ok" onClick={confirmAction_proceed}>
+                Yes / हाँ
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Time Picker Modal ── */}
+      {timePickerOpen && (
+        <div className="tjc-timepicker-overlay" onClick={closeTimePicker}>
+          <div className="tjc-timepicker-modal" onClick={e => e.stopPropagation()}>
+            <div className="tjc-timepicker-header">
+              <span className="tjc-timepicker-icon">🕐</span>
+              <span className="tjc-timepicker-title">Select Time / <span className="hi">समय चुनें</span></span>
+            </div>
+            <div className="tjc-timepicker-body">
+              <div className="tjc-timepicker-col">
+                <div className="tjc-timepicker-col-label">Hour</div>
+                <select
+                  className="tjc-timepicker-select"
+                  value={tempHour}
+                  onChange={e => setTempHour(e.target.value)}
+                >
+                  {Array.from({ length: 12 }, (_, k) => {
+                    const h = String(k + 1).padStart(2, '0')
+                    return <option key={h} value={h}>{h}</option>
+                  })}
+                </select>
+              </div>
+              <div className="tjc-timepicker-col">
+                <div className="tjc-timepicker-col-label">Minute</div>
+                <select
+                  className="tjc-timepicker-select"
+                  value={tempMinute}
+                  onChange={e => setTempMinute(e.target.value)}
+                >
+                  {Array.from({ length: 60 }, (_, k) => {
+                    const m = String(k).padStart(2, '0')
+                    return <option key={m} value={m}>{m}</option>
+                  })}
+                </select>
+              </div>
+              <div className="tjc-timepicker-col">
+                <div className="tjc-timepicker-col-label">AM / PM</div>
+                <div className="tjc-timepicker-ampm">
+                  <button
+                    type="button"
+                    className={`tjc-timepicker-ampm-btn ${tempAmPm === 'AM' ? 'active' : ''}`}
+                    onClick={() => setTempAmPm('AM')}
+                  >AM</button>
+                  <button
+                    type="button"
+                    className={`tjc-timepicker-ampm-btn ${tempAmPm === 'PM' ? 'active' : ''}`}
+                    onClick={() => setTempAmPm('PM')}
+                  >PM</button>
+                </div>
+              </div>
+            </div>
+            <div className="tjc-timepicker-footer">
+              <button type="button" className="tjc-timepicker-cancel" onClick={closeTimePicker}>Cancel</button>
+              <button type="button" className="tjc-timepicker-ok" onClick={confirmTimePicker}>OK</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      </>
+      )}
 
     </div>
   )
