@@ -52,9 +52,11 @@ BEGIN
     'coa_issued',
     'coa_batch_entry',
     'dryer_logs',
-    'slurry_records',
-    'batch_records',
-    'thermopack_records',
+    'slurry_operator_job_cards',
+    'slurry_operator_motor_amp',
+    'process_job_cards',
+    'batch_traceability',
+    'slurry_consumption',
     'thermopack_job_cards',
     'motor_amp_status'
   ]

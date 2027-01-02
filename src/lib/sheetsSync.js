@@ -34,20 +34,32 @@ export const SHEET_MAP = {
       'log_rows', 'field_ts', 'created_by', 'created_at', 'updated_at',
     ],
   },
-  slurry_records: {
+  // Slurry operator page
+  slurry_operator_job_cards: {
     env: 'SHEET_ID_SLURRY',
-    tab: 'slurry',
-    columns: ['id', 'created_by', 'record_date', 'shift', 'values', 'created_at'],
+    tab: 'slurry_job_cards',
+    columns: ['id', 'date', 'shift', 'operator_name', 'mills', 'operator', 'supervisor', 'manager', 'created_at'],
   },
-  batch_records: {
+  slurry_operator_motor_amp: {
+    env: 'SHEET_ID_SLURRY',
+    tab: 'slurry_motor_amp',
+    columns: ['id', 'running_date', 'checked_by', 'remark', 'motor_data', 'created_at'],
+  },
+  // Batch operator page (Process Job Card, Batch Traceability, Slurry Consumption)
+  process_job_cards: {
     env: 'SHEET_ID_BATCH',
-    tab: 'batch',
-    columns: ['id', 'created_by', 'record_date', 'shift', 'values', 'created_at'],
+    tab: 'process_job_cards',
+    columns: ['id', 'date', 'shift', 'operator_name', 'batches', 'input_rows', 'operator', 'supervisor', 'manager', 'created_at'],
   },
-  thermopack_records: {
-    env: 'SHEET_ID_THERMOPACK',
-    tab: 'thermopack',
-    columns: ['id', 'created_by', 'record_date', 'shift', 'values', 'created_at'],
+  batch_traceability: {
+    env: 'SHEET_ID_BATCH',
+    tab: 'batch_traceability',
+    columns: ['id', 'date', 'rows', 'total_hs1', 'total_hs2', 'total_hs3', 'total_nm', 'checked_by', 'approved_by', 'created_at'],
+  },
+  slurry_consumption: {
+    env: 'SHEET_ID_BATCH',
+    tab: 'slurry_consumption',
+    columns: ['id', 'date', 'rows', 'created_at'],
   },
   thermopack_job_cards: {
     env: 'SHEET_ID_THERMOPACK',

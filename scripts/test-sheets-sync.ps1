@@ -12,7 +12,8 @@ $headers = @{ 'x-webhook-secret' = $secret; 'Content-Type' = 'application/json' 
 $id = 999999999
 
 $tables = 'quality_control_records','coa_issued','coa_batch_entry','dryer_logs',
-          'slurry_records','batch_records','thermopack_records','thermopack_job_cards','motor_amp_status'
+          'slurry_operator_job_cards','slurry_operator_motor_amp','process_job_cards','batch_traceability',
+          'slurry_consumption','thermopack_job_cards','motor_amp_status'
 
 function Send($type, $table, $record, $old) {
   $body = @{ type = $type; table = $table; record = $record; old_record = $old } | ConvertTo-Json -Depth 5
