@@ -116,19 +116,30 @@ async function getAccessToken() {
   return cachedToken.value
 }
 
+// Retries on rate limits (429) and Google-side errors (5xx) with increasing waits.
+const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000]
+
 async function sheetsFetch(path, options = {}) {
   const token = await getAccessToken()
-  const res = await fetch(`${SHEETS_API}${path}`, {
-    ...options,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-      ...(options.headers || {}),
-    },
-  })
-  const json = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(`Sheets API ${res.status}: ${json.error?.message || 'request failed'}`)
-  return json
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(`${SHEETS_API}${path}`, {
+      ...options,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        ...(options.headers || {}),
+      },
+    })
+    const json = await res.json().catch(() => ({}))
+    if (res.ok) return json
+
+    const retryable = res.status === 429 || res.status >= 500
+    if (retryable && attempt < RETRY_DELAYS_MS.length) {
+      await new Promise((r) => setTimeout(r, RETRY_DELAYS_MS[attempt]))
+      continue
+    }
+    throw new Error(`Sheets API ${res.status}: ${json.error?.message || 'request failed'}`)
+  }
 }
 
 // 1-based column index -> letters (1 -> A, 27 -> AA)
