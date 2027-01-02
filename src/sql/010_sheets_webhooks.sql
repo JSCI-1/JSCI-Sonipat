@@ -54,7 +54,9 @@ BEGIN
     'dryer_logs',
     'slurry_records',
     'batch_records',
-    'thermopack_records'
+    'thermopack_records',
+    'thermopack_job_cards',
+    'motor_amp_status'
   ]
   LOOP
     EXECUTE format('DROP TRIGGER IF EXISTS sheets_sync ON public.%I', t);

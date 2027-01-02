@@ -49,6 +49,23 @@ export const SHEET_MAP = {
     tab: 'thermopack',
     columns: ['id', 'created_by', 'record_date', 'shift', 'values', 'created_at'],
   },
+  thermopack_job_cards: {
+    env: 'SHEET_ID_THERMOPACK',
+    tab: 'thermopack_job_cards',
+    columns: [
+      'id', 'date', 'shift', 'operator', 'helper1', 'helper2', 'helper3', 'time_in', 'time_out',
+      'coal_date', 'coal_qty', 'bugass_date', 'bugass_qty', 'coal_charged', 'bugass_charged', 'diesel_charged',
+      'outlet_set_temp', 'expansion_tank_level', 'type_of_fuel', 'qty_fuel_used', 'date_of_last_boiler_cleaning',
+      'total_running_hrs', 'consumption_per_hr', 'total_consumption', 'total_clinker_wt', 'dryer_in_use',
+      'summary_15l', 'summary_10l', 'log_variant', 'log_rows_15l', 'log_rows_10l', 'remarks', 'field_ts',
+      'created_at', 'updated_at',
+    ],
+  },
+  motor_amp_status: {
+    env: 'SHEET_ID_THERMOPACK',
+    tab: 'motor_amp_status',
+    columns: ['id', 'running_date', 'remark', 'motor_variant', 'motors_15l', 'motors_10l', 'created_at', 'updated_at'],
+  },
 }
 const SHEETS_API = 'https://sheets.googleapis.com/v4/spreadsheets'
 
